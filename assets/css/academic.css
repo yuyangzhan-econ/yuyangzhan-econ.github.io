@@ -155,12 +155,15 @@ sub { line-height: 0; font-size: 75%; }
   .education-heading { display: block; }
   .education-heading .date { display: block; }
 }
+@media (max-width: 760px) {
+  .nav-links { gap: 20px; }
+}
 @media (max-width: 700px) {
   .navigation,.site-shell,.site-footer { width: calc(100% - 40px); }
-  .navigation { padding-block: 11px 8px; flex-wrap: wrap; gap: 6px; }
+  .navigation { position: relative; padding-block: 11px 8px; flex-wrap: wrap; gap: 6px; }
   .site-brand { width: 100%; font-size: 16px; }
-  .nav-links { width: 100%; justify-content: space-between; gap: 12px; font-size: 15px; }
-  .theme-toggle { margin-right: -6px; }
+  .nav-links { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 4px clamp(6px,2vw,12px); font-size: clamp(12px,3.4vw,15px); }
+  .theme-toggle { position: absolute; top: 4px; right: -6px; }
   .site-shell { display: block; padding-top: 28px; padding-bottom: 42px; }
   .profile { margin-bottom: 36px; }
   .profile-name { font-size: 30px; margin-bottom: 18px; }
