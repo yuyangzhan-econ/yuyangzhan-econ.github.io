@@ -9,8 +9,9 @@
   const SIZE = 9;
   const MINES = 10;
 
-  const PULL_WHEEL = 1500;   // wheel distance (px) that closes the ring
-  const PULL_TOUCH = 300;    // finger travel (px) that closes the ring
+  // How hard the pull is. An ordinary scroll at the edge only bounces; raise these to ask for more force.
+  const WHEEL_EFFORT = 1700; // px of forceful wheel or trackpad scrolling that fills the ring
+  const TOUCH_EFFORT = 0.52; // share of the screen height a finger must drag in one go
   const MOVE_MS = 750;       // keep in step with --egg-move in easter-egg.css
   const LONG_PRESS_MS = 380;
 
@@ -78,7 +79,7 @@
 
     // status: ready → playing → won | lost
     let status, mine, near, open, flag, hits, openCount, flagCount, seconds;
-    let clock = 0, winTimer = 0, current = 0;
+    let clock = 0, clockStart = 0, elapsed = 0, winTimer = 0, announced = false, current = 0;
 
     const digits = (n) => (n < 0 ? `-${String(-n).padStart(2, '0')}` : String(n).padStart(3, '0'));
     const over = () => status === 'won' || status === 'lost';
@@ -89,10 +90,29 @@
     };
     const restFace = () => setFace(status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'smile');
 
-    const stopClock = () => { clearInterval(clock); clock = 0; };
+    // Measured against real time, so a busy or background tab does not slow the clock down.
+    const readClock = () => {
+      if (clock) seconds = Math.min(999, Math.floor((elapsed + performance.now() - clockStart) / 1000));
+    };
+    const stopClock = () => {
+      if (!clock) return;
+      readClock();
+      elapsed += performance.now() - clockStart;
+      clearInterval(clock);
+      clock = 0;
+    };
     const startClock = () => {
-      stopClock();
-      clock = setInterval(() => { seconds = Math.min(999, seconds + 1); paintBar(); }, 1000);
+      if (clock) return;
+      clockStart = performance.now();
+      clock = setInterval(() => { readClock(); paintBar(); }, 200);
+    };
+    const announceWin = () => {
+      clearTimeout(winTimer);
+      winTimer = setTimeout(() => {
+        if (status !== 'won' || !dialog.showModal || dialog.open) return;
+        announced = true;
+        dialog.showModal();
+      }, 500);
     };
 
     function paintBar() {
@@ -144,7 +164,8 @@
       open = Array(total).fill(false);
       flag = Array(total).fill(false);
       hits = [];
-      openCount = flagCount = seconds = 0;
+      openCount = flagCount = seconds = elapsed = 0;
+      announced = false;
       paint();
     }
 
@@ -182,7 +203,7 @@
         flag = mine.slice();
         flagCount = MINES;
         dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
-        winTimer = setTimeout(() => { if (status === 'won' && dialog.showModal && !dialog.open) dialog.showModal(); }, 500);
+        announceWin();
       }
       paint();
     }
@@ -208,11 +229,12 @@
     }
 
     function toggleFlag(i) {
-      if (over() || open[i]) return;
+      if (over() || open[i]) return false;
       flag[i] = !flag[i];
       flagCount += flag[i] ? 1 : -1;
       paintCell(i);
       paintBar();
+      return true;
     }
 
     /* Input. Mouse: click / right-click (or ctrl-click). Touch: tap / hold. Keyboard: arrows, Enter, F. */
@@ -232,9 +254,9 @@
         hold = setTimeout(() => {
           hold = 0;
           skipClick = true;
-          toggleFlag(i);
+          const changed = toggleFlag(i);
           restFace();
-          try { navigator.vibrate?.(15); } catch (_) {}
+          try { if (changed) navigator.vibrate?.(15); } catch (_) {}
         }, LONG_PRESS_MS);
       }
     });
@@ -276,12 +298,24 @@
 
     face.addEventListener('click', reset);
     dialog.querySelector('.egg-again').addEventListener('click', reset);
-    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect(); // the dialog's own padding is not "outside"
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
     reset();
 
     return {
-      pause: stopClock,
-      resume() { if (status === 'playing') startClock(); },
+      // An open or pending win message would otherwise block the page after the board has slid away.
+      pause() {
+        stopClock();
+        clearTimeout(winTimer);
+        if (dialog.open) dialog.close();
+      },
+      resume() {
+        if (status === 'playing') startClock();
+        else if (status === 'won' && !announced) announceWin();
+      },
       get dialogOpen() { return dialog.open; }
     };
   }
@@ -297,7 +331,10 @@
   let panel = null, game = null;
   let place = 'page';              // 'page' | 'moving' | 'game'
   let locked = false;              // page scroll is held while the board is showing
-  let goal = 0, shown = 0, closing = false, frame = 0, lastFrame = 0, lastInput = 0, touching = false;
+  // `stretch` lifts the page a little on every scroll at the edge and springs straight back.
+  // `effort` fills the ring. It drains all the time, so only a hard, sustained pull gets it to 1.
+  let stretch = 0, effort = 0, lift = 0, arcShown = 0;
+  let closing = false, frame = 0, lastFrame = 0, lastPush = 0, touching = false, dragged = 0;
   const outside = () => document.querySelectorAll('.skip-link, .site-header, .site-shell, .site-footer');
 
   function build() {
@@ -312,33 +349,72 @@
   const atEdge = () => (place === 'page' ? !locked && atBottom() : place === 'game' && !game.dialogOpen && panel.scrollTop <= 0);
   const direction = () => (place === 'game' ? -1 : 1);
 
+  const LIFT = 110;       // px the page rises at full stretch
+  const RING_FROM = 0.2;  // effort below this shows no ring at all
+  const ringGoal = () => Math.max(0, (effort - RING_FROM) / (1 - RING_FROM));
+
   function drawPull() {
-    const lift = reducedMotion.matches ? 0 : 86 * (1 - (1 - shown) ** 2);
-    root.classList.toggle('egg-pulling', shown > 0 && place === 'page');
-    root.classList.toggle('egg-pulling-back', shown > 0 && place === 'game');
-    root.style.setProperty('--egg-lift', `${lift.toFixed(2)}px`);
-    arc.style.strokeDashoffset = String(RING * (1 - shown));
-    ring.style.opacity = String(Math.min(1, shown * 5));
+    const moving = lift > 0 || arcShown > 0;
+    const shift = reducedMotion.matches ? 0 : lift;
+    root.classList.toggle('egg-pulling', moving && place === 'page');
+    root.classList.toggle('egg-pulling-back', moving && place === 'game');
+    root.style.setProperty('--egg-lift', `${shift.toFixed(2)}px`);
+    root.style.setProperty('--egg-ring', `${(reducedMotion.matches ? 66 : 24 + shift / 2).toFixed(2)}px`);
+    arc.style.strokeDashoffset = String(RING * (1 - arcShown));
+    ring.style.opacity = String(Math.min(1, arcShown * 8));
   }
 
   function step(now) {
-    const dt = Math.min(64, now - lastFrame);
+    const dt = Math.max(0, Math.min(64, now - lastFrame));
     lastFrame = now;
-    if (!closing && !touching && now - lastInput > 240) goal = Math.max(0, goal - dt / 900);
-    shown = reducedMotion.matches ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 70));
-    if (Math.abs(goal - shown) < 0.004) shown = goal;
+    if (closing) { stretch = Math.max(stretch, 0.85); effort = 1; }
+    else if (!touching) {
+      const idle = now - lastPush;
+      stretch *= Math.exp(-dt / (idle < 60 ? 260 : 110));
+      effort = Math.max(0, effort - (dt / 1000) * (idle < 320 ? 0.3 : 2));
+    }
+    // The page stays slightly raised while the ring is filling, so the ring keeps its place between pushes.
+    const liftGoal = LIFT * Math.max(stretch, 0.75 * Math.sqrt(ringGoal()));
+    lift += (liftGoal - lift) * (1 - Math.exp(-dt / 50));
+    arcShown += (ringGoal() - arcShown) * (1 - Math.exp(-dt / 60));
+    if (liftGoal < 0.5 && lift < 0.5) lift = 0;
+    if (Math.abs(ringGoal() - arcShown) < 0.006) arcShown = ringGoal();
     drawPull();
-    if (closing && shown === 1) { frame = 0; setTimeout(arrive, 130); return; }
-    frame = shown > 0 || goal > 0 ? requestAnimationFrame(step) : 0;
+    if (closing && arcShown === 1) { frame = 0; setTimeout(arrive, 130); return; }
+    frame = touching || lift > 0 || arcShown > 0 || effort > 0 ? requestAnimationFrame(step) : 0;
   }
 
-  function pull(amount) {
-    if (closing || place === 'moving') return;
-    goal = Math.min(1, Math.max(0, goal + amount));
-    lastInput = performance.now();
-    if (goal === 1) closing = true;
-    if (goal > 0) build();
-    if (!frame && goal > 0) { lastFrame = lastInput; frame = requestAnimationFrame(step); }
+  function wake() {
+    if (effort >= 1) closing = true;
+    build();
+    if (!frame) { lastFrame = performance.now(); frame = requestAnimationFrame(step); }
+  }
+
+  const canPull = () => !closing && place !== 'moving';
+
+  function push(distance, counts) {
+    if (!canPull()) return;
+    stretch += (1 - stretch) * Math.min(1, distance * (counts ? 1 : 0.3) / 420);
+    if (counts) {
+      effort = Math.min(1, effort + distance / WHEEL_EFFORT);
+      lastPush = performance.now();
+    }
+    wake();
+  }
+
+  function letGo(distance) {
+    if (!canPull()) return;
+    effort = Math.max(0, effort - distance / 500);
+    stretch = Math.max(0, stretch - distance / 300);
+  }
+
+  function drag(delta) {
+    if (!canPull()) return;
+    dragged = Math.max(0, dragged + delta);
+    const need = Math.min(460, Math.max(240, window.innerHeight * TOUCH_EFFORT));
+    stretch = (1 - 1 / (dragged * 0.5 / 260 + 1)) * 260 / LIFT;
+    effort = Math.min(1, dragged / need);
+    wake();
   }
 
   function arrive() {
@@ -348,39 +424,41 @@
   function clearPull() {
     cancelAnimationFrame(frame);
     frame = 0;
-    goal = shown = 0;
+    stretch = effort = lift = arcShown = dragged = 0;
     closing = false;
     drawPull();
   }
 
   /* ---------------------------------------------------------------- Moving between page and board */
 
-  function move(opening, done) {
+  function move(opening, done, instant) {
     place = 'moving';
-    root.classList.add('egg-moving');
+    if (!instant) root.classList.add('egg-moving');
     void panel.offsetHeight; // start the slide from the pulled position
     root.classList.toggle('egg-open', opening);
-    setTimeout(() => {
+    const settle = () => {
       place = opening ? 'game' : 'page';
       root.classList.remove('egg-moving');
       clearPull();
       done();
       sync();
-    }, reducedMotion.matches ? 30 : MOVE_MS + 30);
+    };
+    if (instant) settle();
+    else setTimeout(settle, reducedMotion.matches ? 30 : MOVE_MS + 30);
   }
 
-  function show(push) {
+  function show(addToHistory, instant) {
     if (place !== 'page') return;
     build();
     const gutter = window.innerWidth - root.clientWidth;
     locked = true;
     root.classList.add('egg-lock');
     if (gutter > 0 && gutter <= 20) document.body.style.paddingRight = `${gutter}px`;
-    if (push) { try { history.pushState({ egg: true }, ''); } catch (_) { useHistory = false; } }
+    if (addToHistory) { try { history.pushState({ egg: true }, ''); } catch (_) { useHistory = false; } }
     outside().forEach(node => { node.inert = true; });
     panel.inert = false;
     panel.scrollTop = 0;
-    move(true, () => { panel.focus({ preventScroll: true }); game.resume(); });
+    move(true, () => { panel.focus({ preventScroll: true }); game.resume(); }, instant);
   }
 
   function hide() {
@@ -417,54 +495,72 @@
   /* ---------------------------------------------------------------- Input for the pull */
 
   let lastWheel = 0, lastSize = 0, edgeSince = 0, armed = false;
+  let speed = 0, peak = 0, valley = 0;
+
+  // Trackpads keep sending events after the fingers lift. That glide fades steadily, so once the speed has
+  // clearly dropped from its peak it no longer counts as pushing, until a new stroke picks the speed up again.
+  function isPushing(size, gap, rested) {
+    const now = size * 16.7 / Math.max(gap, 8);
+    if (rested) { speed = peak = valley = Math.min(size, 40); return true; }
+    if (size >= 80 && size === lastSize) return true; // a notched mouse wheel has no glide
+    speed += (now - speed) * 0.35;
+    valley = Math.min(valley, speed);
+    if (speed > valley * 1.5 + 6) peak = valley = speed;
+    else peak = Math.max(peak, speed);
+    return speed >= peak * 0.8;
+  }
+
   window.addEventListener('wheel', event => {
     const now = performance.now();
-    const rested = now - lastWheel > 140;
+    const gap = now - lastWheel;
+    const rested = gap > 140;
     lastWheel = now;
     if (event.ctrlKey) return; // zooming
     const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? window.innerHeight : 1;
     const delta = event.deltaY * unit * direction();
     const size = Math.abs(delta);
-    const stronger = size > lastSize * 1.6 + 8;
+    const pushing = isPushing(size, gap, rested);
+    const notch = size >= 80 && (rested || size === lastSize);
     lastSize = size;
     if (!atEdge() || delta <= 0) {
       armed = false;
       edgeSince = 0;
-      if (delta < 0 && goal > 0) pull(delta / PULL_WHEEL);
+      if (delta < 0) letGo(size);
       return;
     }
-    // The scroll that merely arrives at the edge (and its momentum) does not count; a new push does.
+    // The scroll that merely arrives at the edge gives a small bounce; only a new push after it counts.
     if (!edgeSince) edgeSince = now;
-    if (rested || stronger && now - edgeSince > 60 || now - edgeSince > 900) armed = true;
-    if (armed) pull(Math.min(size, 100) / PULL_WHEEL);
+    if (rested || now - edgeSince > 900) armed = true;
+    push(Math.min(size, notch ? 100 : Math.min(70, Math.max(14, gap * 4.2))), armed && pushing);
   }, { passive: true });
 
   let touchY = null;
   window.addEventListener('touchstart', event => {
     touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
-    touching = touchY !== null;
+    dragged = 0;
   }, { passive: true });
   window.addEventListener('touchmove', event => {
     if (touchY === null || event.touches.length !== 1) return;
     const y = event.touches[0].clientY;
     const delta = (touchY - y) * direction();
     touchY = y;
-    if (delta < 0 ? goal > 0 : atEdge()) pull(delta / PULL_TOUCH);
+    if (delta < 0 ? dragged > 0 : atEdge()) { touching = true; drag(delta); }
   }, { passive: true });
   ['touchend', 'touchcancel'].forEach(type => window.addEventListener(type, event => {
     if (event.touches.length) return;
     touchY = null;
     touching = false;
+    dragged = lastPush = 0; // springs back at once
   }, { passive: true }));
 
   let keyArmed = false;
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && place === 'game' && !game.dialogOpen) { leave(); return; }
     if (place !== 'page' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const amount = { ArrowDown: 0.05, PageDown: 0.15, ' ': 0.15 }[event.key];
-    if (!amount || event.target.closest?.('a, button, summary, input, textarea, select')) return;
+    const distance = { ArrowDown: 60, PageDown: 170, ' ': 170 }[event.key];
+    if (!distance || event.target.closest?.('a, button, summary, input, textarea, select')) return;
     if (!event.repeat) keyArmed = atEdge();
-    if (keyArmed && atEdge()) pull(amount);
+    if (keyArmed && atEdge()) push(distance, true);
   });
 
   // While the page rests on its bottom edge the ring replaces the browser's own bounce.
@@ -472,7 +568,7 @@
   window.addEventListener('scroll', markEdge, { passive: true });
   window.addEventListener('resize', markEdge, { passive: true });
   window.addEventListener('popstate', sync);
-  if (history.state?.egg) history.replaceState(null, ''); // a reload always starts on the page itself
   markEdge();
   drawPull();
+  if (history.state?.egg) show(false, true); // reloading the board, or coming back to it, stays on the board
 })();
