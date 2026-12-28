@@ -53,14 +53,14 @@
 .egg-cell { width: var(--egg-cell); height: var(--egg-cell); margin: 0; padding: 0; display: grid; place-items: center; border: solid var(--egg-line); border-width: 0 1px 1px 0; border-radius: 0; background: var(--bg); color: var(--text); font: 600 17px/1 var(--body-font); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .egg-cell svg { grid-area: 1 / 1; width: 66%; height: 66%; pointer-events: none; }
 .egg-cell .egg-cross { color: var(--egg-red); width: 78%; height: 78%; }
-.egg-cell.is-open { background: var(--egg-open); }
+.egg-cell.is-open, .egg-cell.is-pressed { background: var(--egg-open); }
 .egg-cell.is-hit { background: var(--egg-red); color: #fff; }
 .egg-cell:focus-visible, .egg-face:focus-visible { outline-offset: -3px; }
 .egg-game[data-status="won"] .egg-cell, .egg-game[data-status="lost"] .egg-cell { cursor: default; }
 .egg-flag { fill: var(--egg-red); }
 .n1 { color: var(--n1); } .n2 { color: var(--n2); } .n3 { color: var(--n3); } .n4 { color: var(--n4); }
 .n5 { color: var(--n5); } .n6 { color: var(--n6); } .n7 { color: var(--n7); } .n8 { color: var(--n8); }
-.egg-note { min-height: 20px; margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.egg-note { min-height: 44px; line-height: 22px; margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 .egg-help--touch { display: none; }
 @media (hover: hover) {
   .egg-game:not([data-status="won"]):not([data-status="lost"]) .egg-cell:not(.is-open):hover { background: var(--egg-hover); }

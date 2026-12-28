@@ -8,6 +8,7 @@
   const SECRET_URL = atob('L3RoZS10ZW50aC1taW5lLw==');
   const SIZE = 9;
   const MINES = 10;
+  const MAX_SECONDS = 999;
 
   // How hard the pull is. An ordinary scroll at the edge only bounces; raise these to ask for more force.
   const WHEEL_EFFORT = 1700; // px of forceful wheel or trackpad scrolling that fills the ring
@@ -92,7 +93,7 @@
 
     // Measured against real time, so a busy or background tab does not slow the clock down.
     const readClock = () => {
-      if (clock) seconds = Math.min(999, Math.floor((elapsed + performance.now() - clockStart) / 1000));
+      if (clock) seconds = Math.min(MAX_SECONDS, Math.floor((elapsed + performance.now() - clockStart) / 1000));
     };
     const stopClock = () => {
       if (!clock) return;
@@ -102,9 +103,13 @@
       clock = 0;
     };
     const startClock = () => {
-      if (clock) return;
+      if (clock || seconds >= MAX_SECONDS) return;
       clockStart = performance.now();
-      clock = setInterval(() => { readClock(); paintBar(); }, 200);
+      clock = setInterval(() => {
+        readClock();
+        paintBar();
+        if (seconds >= MAX_SECONDS) stopClock(); // the clock ends here; the game itself can go on
+      }, 200);
     };
     const announceWin = () => {
       clearTimeout(winTimer);
@@ -142,16 +147,24 @@
       cells[i].setAttribute('aria-label', `Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}, ${label}`);
     }
 
+    function paintNote() {
+      let text = '';
+      if (status === 'lost') text = 'Boom. Press the face to try again.';
+      else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed, at least one is wrong.`;
+      else if (status === 'playing' && flagCount > MINES) text = `There are only ${MINES} mines.`;
+      if (status === 'won') note.innerHTML = `<a class="egg-secret" href="${SECRET_URL}">Enter the hidden page →</a>`;
+      else if (text) { if (note.textContent !== text) note.textContent = text; }
+      else if (!note.querySelector('.egg-help')) {
+        note.innerHTML = '<span class="egg-help egg-help--mouse">Click to open, right-click to flag.<br>Double-click a number to open around it.</span><span class="egg-help egg-help--touch">Tap to open, hold to flag.<br>Double-tap a number to open around it.</span>';
+      }
+    }
+
     function paint() {
       for (let i = 0; i < total; i++) paintCell(i);
       paintBar();
       restFace();
       game.dataset.status = status;
-      if (status === 'won') note.innerHTML = `<a class="egg-secret" href="${SECRET_URL}">Enter the hidden page →</a>`;
-      else if (status === 'lost') note.textContent = 'Boom. Press the face to try again.';
-      else if (!note.querySelector('.egg-help')) {
-        note.innerHTML = '<span class="egg-help egg-help--mouse">Click to open, right-click to flag.</span><span class="egg-help egg-help--touch">Tap to open, hold to flag.</span>';
-      }
+      paintNote();
     }
 
     function reset() {
@@ -192,33 +205,29 @@
       }
     }
 
+    // Won by opening every safe cell, or by flagging exactly the ten mines.
+    const cleared = () => openCount === total - MINES || (flagCount === MINES && mine.every((isMine, i) => !isMine || flag[i]));
+
     function finishMove(struck) {
       if (struck.length) {
         status = 'lost';
         hits = struck;
         stopClock();
-      } else if (openCount === total - MINES) {
+      } else if (cleared()) {
         status = 'won';
         stopClock();
         flag = mine.slice();
         flagCount = MINES;
-        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
+        open = mine.map(isMine => !isMine);
+        openCount = total - MINES;
+        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds}${seconds >= MAX_SECONDS ? '+' : ''} ${seconds === 1 ? 'second' : 'seconds'}.`;
         announceWin();
       }
       paint();
     }
 
-    function play(i) {
-      if (over() || flag[i]) return;
-      if (open[i]) {
-        // Pressing a number whose flags are all placed opens the cells around it.
-        if (!near[i] || neighbours[i].filter(n => flag[n]).length !== near[i]) return;
-        const targets = neighbours[i].filter(n => !flag[n] && !open[n]);
-        if (!targets.length) return;
-        targets.forEach(openArea);
-        finishMove(targets.filter(n => mine[n]));
-        return;
-      }
+    function openCell(i) {
+      if (over() || flag[i] || open[i]) return;
       if (status === 'ready') {
         layMines(i);
         status = 'playing';
@@ -228,19 +237,41 @@
       finishMove(mine[i] ? [i] : []);
     }
 
+    // Opens everything around a number once it has that many flags. It trusts the flags: a wrong one sets off the mine.
+    // With too few or too many flags nothing opens, as in the classic game.
+    function openAround(i) {
+      if (over() || !open[i] || !near[i]) return;
+      if (neighbours[i].filter(n => flag[n]).length !== near[i]) return;
+      const targets = neighbours[i].filter(n => !flag[n] && !open[n]);
+      if (!targets.length) return;
+      targets.forEach(openArea);
+      finishMove(targets.filter(n => mine[n]));
+    }
+
     function toggleFlag(i) {
       if (over() || open[i]) return false;
       flag[i] = !flag[i];
       flagCount += flag[i] ? 1 : -1;
+      if (status === 'playing' && cleared()) { finishMove([]); return true; }
       paintCell(i);
       paintBar();
+      paintNote();
       return true;
     }
 
-    /* Input. Mouse: click / right-click (or ctrl-click). Touch: tap / hold. Keyboard: arrows, Enter, F. */
+    /* Input. Mouse: click, right-click (or ctrl-click), and double-click or both buttons on a number.
+       Touch: tap, hold, double-tap. Keyboard: arrows, Enter, F. */
     const indexOf = (event) => cells.indexOf(event.target.closest?.('.egg-cell'));
     let pointer = 'mouse', skipClick = false, hold = 0, holdX = 0, holdY = 0;
     const dropHold = () => { clearTimeout(hold); hold = 0; };
+    let both = false, skipMenu = false, lastNumber = -1, lastNumberAt = 0;
+
+    // While a number is held down, the covered cells around it look pressed.
+    const showPressed = (i) => {
+      if (over() || !open[i] || !near[i]) return;
+      neighbours[i].forEach(n => { if (!open[n] && !flag[n]) cells[n].classList.add('is-pressed'); });
+    };
+    const clearPressed = () => setTimeout(() => cells.forEach(cell => cell.classList.remove('is-pressed')), 110);
 
     board.addEventListener('pointerdown', event => {
       pointer = event.pointerType || 'mouse';
@@ -248,7 +279,7 @@
       dropHold();
       const i = indexOf(event);
       if (i < 0 || over()) return;
-      if (event.button === 0 && !event.ctrlKey && !flag[i]) setFace('ooh');
+      if (event.button === 0 && !event.ctrlKey && !flag[i]) { setFace('ooh'); showPressed(i); }
       if (pointer !== 'mouse' && event.isPrimary) {
         holdX = event.clientX; holdY = event.clientY;
         hold = setTimeout(() => {
@@ -263,10 +294,24 @@
     board.addEventListener('pointermove', event => {
       if (hold && Math.hypot(event.clientX - holdX, event.clientY - holdY) > 10) dropHold();
     });
-    ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, () => { dropHold(); restFace(); }));
+    ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, () => { dropHold(); restFace(); clearPressed(); }));
+    board.addEventListener('mousedown', event => {
+      both = (event.buttons & 3) === 3;
+      skipMenu = both;
+      if (!both) return;
+      skipClick = true;
+      const i = indexOf(event);
+      if (i >= 0) showPressed(i);
+    });
+    window.addEventListener('mouseup', event => {
+      if (!both) return;
+      both = false;
+      const i = indexOf(event);
+      if (i >= 0) openAround(i);
+    });
     game.addEventListener('contextmenu', event => {
       event.preventDefault();
-      if (pointer !== 'mouse') return; // touch already flags through the hold timer
+      if (pointer !== 'mouse' || skipMenu) return; // touch flags through the hold timer; both buttons never flag
       const i = indexOf(event);
       if (i < 0) return;
       skipClick = true;
@@ -276,7 +321,13 @@
     board.addEventListener('click', event => {
       const i = indexOf(event);
       if (skipClick) { skipClick = false; return; }
-      if (i >= 0) play(i);
+      if (i < 0) return;
+      if (!open[i]) { lastNumber = -1; openCell(i); return; }
+      const now = performance.now();
+      const twice = lastNumber === i && now - lastNumberAt < 450;
+      lastNumber = twice ? -1 : i;
+      lastNumberAt = now;
+      if (twice || event.detail === 0) openAround(i); // detail 0: Enter or Space on the keyboard
     });
     board.addEventListener('focusin', event => {
       const i = indexOf(event);
