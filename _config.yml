@@ -3,7 +3,7 @@ locale: en-US
 title: Yuyang Zhan
 name: Yuyang Zhan
 title_separator: "·"
-description: "Yuyang Zhan is a visiting student at UC Berkeley, an economics graduate of Renmin University of China, and an incoming MIT DEDP master's student."
+description: "Yuyang Zhan is a master's student in Data, Economics, and Design of Policy (DEDP) at MIT and an economics graduate of Renmin University of China."
 url: https://yuyangzhan-econ.github.io
 baseurl: ""
 repository: yuyangzhan-econ/yuyangzhan-econ.github.io
@@ -12,11 +12,11 @@ author:
   name: Yuyang Zhan
   chinese_name: 詹禹阳
   avatar: yuyang-zhan.jpg
-  bio: Visiting Student
-  location: Berkeley, CA
-  employer: University of California, Berkeley
-  university_url: https://www.berkeley.edu/
-  email: yuyang.zhan@berkeley.edu
+  bio: Master’s Student
+  location: Cambridge, MA
+  employer: Massachusetts Institute of Technology
+  university_url: https://web.mit.edu/
+  email: yyzhan@mit.edu
   github: yuyangzhan-econ
 cv_path: "/CV/Yuyang Zhan CV.pdf"
 publication_category:
