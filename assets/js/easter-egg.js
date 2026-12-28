@@ -9,6 +9,8 @@
   const SIZE = 9;
   const MINES = 10;
   const MAX_SECONDS = 999;
+  // A button, not a link, so hovering does not show the address in the browser's status bar.
+  const SECRET_LINK = '<button class="egg-secret" type="button">Hidden page</button>';
 
   // How hard the pull is. An ordinary scroll at the edge only bounces; raise these to ask for more force.
   const WHEEL_EFFORT = 1700; // px of forceful wheel or trackpad scrolling that fills the ring
@@ -65,7 +67,7 @@
       <dialog class="egg-dialog" aria-labelledby="egg-win-title">
         <h2 id="egg-win-title">You did it!</h2>
         <p class="egg-result"></p>
-        <p><a class="egg-secret">Enter the hidden page →</a></p>
+        <p>${SECRET_LINK}</p>
         <button class="egg-again" type="button">Play again</button>
       </dialog>`);
     const board = game.querySelector('.egg-board');
@@ -73,7 +75,9 @@
     const countBox = game.querySelector('.egg-count');
     const timeBox = game.querySelector('.egg-time');
     const note = game.querySelector('.egg-note');
-    dialog.querySelector('.egg-secret').href = SECRET_URL;
+    [game, dialog].forEach(box => box.addEventListener('click', event => {
+      if (event.target.closest('.egg-secret')) location.assign(SECRET_URL);
+    }));
     const cells = Array.from({ length: total }, () => el('<button class="egg-cell" type="button" tabindex="-1"></button>'));
     board.append(...cells);
     host.append(game, dialog);
@@ -152,7 +156,7 @@
       if (status === 'lost') text = 'Boom. Press the face to try again.';
       else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed, at least one is wrong.`;
       else if (status === 'playing' && flagCount > MINES) text = `There are only ${MINES} mines.`;
-      if (status === 'won') note.innerHTML = `<a class="egg-secret" href="${SECRET_URL}">Enter the hidden page →</a>`;
+      if (status === 'won') note.innerHTML = SECRET_LINK;
       else if (text) { if (note.textContent !== text) note.textContent = text; }
       else if (!note.querySelector('.egg-help')) {
         note.innerHTML = '<span class="egg-help egg-help--mouse">Click to open, right-click to flag.<br>Double-click a number to open around it.</span><span class="egg-help egg-help--touch">Tap to open, hold to flag.<br>Double-tap a number to open around it.</span>';
