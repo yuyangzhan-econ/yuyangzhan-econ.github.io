@@ -67,7 +67,7 @@ button { font: inherit; }
 .profile { min-width: 0; }
 .profile-name { font: 500 31px/1.15 var(--body-font); letter-spacing: -.035em; margin: 0 0 22px; }
 .profile-name span { display: block; font: 400 16px/1.42 var(--body-font); letter-spacing: .04em; margin-top: 6px; color: var(--muted); }
-.profile-photo { display: block; width: min(220px, 81%); height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 15%; border: 0; border-radius: 0; margin-bottom: 21px; }
+.profile-photo { display: block; width: 160px; height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 15%; border: 0; border-radius: 0; margin-bottom: 21px; }
 .profile-identity p { margin: 0 0 2px; line-height: 1.35; }
 .profile-role { font-weight: 400; }
 .profile-location { color: var(--muted); }
