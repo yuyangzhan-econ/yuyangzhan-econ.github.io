@@ -1,0 +1,13 @@
+/* Background drawings on the home page, desktop only. See assets/js/econ-fields.js. */
+.econ-field { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; }
+.econ-note {
+  position: fixed; z-index: 1; left: max(40px, calc(50vw - 590px)); bottom: 26px; width: 236px; margin: 0;
+  color: var(--muted); font: 400 13px/1.45 var(--body-font); pointer-events: none; opacity: 0; transition: opacity .2s ease;
+}
+.econ-note.is-on { opacity: 1; }
+.econ-note small { display: block; margin-top: 3px; font-size: 12px; opacity: .8; }
+.egg-lock .econ-note, .egg-pulling .econ-note { opacity: 0; }
+
+@media (max-width: 900px), (hover: none), (forced-colors: active), print {
+  .econ-field, .econ-note { display: none; }
+}
