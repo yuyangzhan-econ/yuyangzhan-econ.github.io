@@ -23,7 +23,7 @@
     6: line(`${b('AP')}.`, 'The clock starts now.')
   };
   const STUCK = line('The referees have some comments.');
-  const TWO_APS = line(`Two ${b('APs')},`, 'one tenure line.');
+  const TWO_APS = line(`Two ${b('APs')},`, 'one tenured line.');
   const REJECTED = line('Rejected.', 'We wish you the best elsewhere.');
   const REJECTED_AGAIN = line('Rejected.', 'Have you considered industry?');
   const tell = ({ first, punch, aside }, lively) => {
