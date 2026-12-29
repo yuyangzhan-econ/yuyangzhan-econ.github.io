@@ -1,4 +1,4 @@
-/* Easter egg: keep pulling past the bottom of the homepage to reach a small Minesweeper board.
+/* Easter egg: keep pulling past the bottom of the homepage to reach a small hidden game.
    Loaded only on pages with `easter_egg: true` in their front matter. No dependencies. */
 (() => {
   'use strict';
@@ -45,7 +45,21 @@
     won: '<path d="M5 8.5h14"/><path d="M6 8.5h5v1.3a2.5 2.5 0 0 1-5 0ZM13 8.5h5v1.3a2.5 2.5 0 0 1-5 0Z" fill="currentColor"/><path d="M8 14.6c.9 1.5 2.3 2.3 4 2.3s3.1-.8 4-2.3"/>'
   };
 
-  function createGame(host) {
+  const setFace = (button, name) => {
+    if (button.dataset.face === name) return;
+    button.dataset.face = name;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/>${FACES[name]}</svg>`;
+  };
+  const openSecretFrom = (box) => box.addEventListener('click', event => {
+    if (event.target.closest('.egg-secret')) location.assign(SECRET_URL);
+  });
+  const closeOnBackdrop = (dialog) => dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect(); // the dialog's own padding is not "outside"
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+  });
+
+  function createMinesweeper(host) {
     const total = SIZE * SIZE;
     const neighbours = Array.from({ length: total }, (_, i) => {
       const row = Math.floor(i / SIZE), col = i % SIZE, list = [];
@@ -80,9 +94,7 @@
     const countBox = game.querySelector('.egg-count');
     const timeBox = game.querySelector('.egg-time');
     const note = game.querySelector('.egg-note');
-    [game, dialog].forEach(box => box.addEventListener('click', event => {
-      if (event.target.closest('.egg-secret')) location.assign(SECRET_URL);
-    }));
+    [game, dialog].forEach(openSecretFrom);
     const cells = Array.from({ length: total }, () => el('<button class="egg-cell" type="button" tabindex="-1"></button>'));
     board.append(...cells);
     host.append(game, dialog);
@@ -93,12 +105,8 @@
 
     const digits = (n) => (n < 0 ? `-${String(-n).padStart(2, '0')}` : String(n).padStart(3, '0'));
     const over = () => status === 'won' || status === 'lost';
-    const setFace = (name) => {
-      if (face.dataset.face === name) return;
-      face.dataset.face = name;
-      face.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/>${FACES[name]}</svg>`;
-    };
-    const restFace = () => setFace(status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'smile');
+    const setMood = (name) => setFace(face, name);
+    const restFace = () => setMood(status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'smile');
 
     // Measured against real time, so a busy or background tab does not slow the clock down.
     const readClock = () => {
@@ -310,7 +318,7 @@
       dropHold();
       const i = indexOf(event);
       if (i < 0 || over()) return;
-      if (event.button === 0 && !event.ctrlKey && !flag[i]) { setFace('ooh'); showPressed(i); }
+      if (event.button === 0 && !event.ctrlKey && !flag[i]) { setMood('ooh'); showPressed(i); }
       if (pointer !== 'mouse' && event.isPrimary) {
         holdX = event.clientX; holdY = event.clientY;
         hold = setTimeout(() => {
@@ -385,11 +393,7 @@
 
     face.addEventListener('click', reset);
     dialog.querySelector('.egg-again').addEventListener('click', reset);
-    dialog.addEventListener('click', event => {
-      if (event.target !== dialog) return;
-      const box = dialog.getBoundingClientRect(); // the dialog's own padding is not "outside"
-      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
-    });
+    closeOnBackdrop(dialog);
     reset();
 
     return {
@@ -415,6 +419,15 @@
   arc.style.strokeDasharray = String(RING);
   document.body.append(ring);
 
+  // Every game takes (host, kit) and returns { pause, resume, dialogOpen }. Others register in window.eggGames.
+  const GAMES = { minesweeper: createMinesweeper, ...window.eggGames };
+  const CURRENT_GAME = 'minesweeper';
+  const kit = {
+    el, setFace, openSecretFrom, closeOnBackdrop, secretLink: SECRET_LINK,
+    isActive: () => place === 'game' && !game.dialogOpen,
+    focusPanel: () => panel.focus({ preventScroll: true })
+  };
+
   let panel = null, game = null;
   let place = 'page';              // 'page' | 'moving' | 'game'
   let locked = false;              // page scroll is held while the board is showing
@@ -426,9 +439,9 @@
 
   function build() {
     if (panel) return;
-    panel = el('<div class="egg-panel" role="region" aria-label="Minesweeper" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><div class="egg-stage"></div></div>');
+    panel = el('<div class="egg-panel" role="region" aria-label="Hidden game" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><div class="egg-stage"></div></div>');
     document.body.append(panel);
-    game = createGame(panel.querySelector('.egg-stage'));
+    game = GAMES[CURRENT_GAME](panel.querySelector('.egg-stage'), kit);
     panel.querySelector('.egg-back').addEventListener('click', leave);
   }
 
@@ -553,7 +566,13 @@
     game.pause();
     panel.inert = true;
     outside().forEach(node => { node.inert = false; });
-    move(false, () => release(performance.now()));
+    move(false, () => {
+      // Hand the keyboard back, or the arrow keys keep aiming at the closed panel.
+      const main = document.querySelector('main');
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+      release(performance.now());
+    });
   }
 
   // Leftover trackpad momentum must not carry the page away from the bottom, so wait for the wheel to rest.
@@ -623,7 +642,8 @@
 
   let touchY = null;
   window.addEventListener('touchstart', event => {
-    touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
+    // Games that are played by swiping keep their touches to themselves.
+    touchY = event.touches.length === 1 && !event.target.closest?.('[data-egg-swipe]') ? event.touches[0].clientY : null;
     dragged = 0;
   }, { passive: true });
   window.addEventListener('touchmove', event => {
