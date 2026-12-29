@@ -109,7 +109,9 @@
 
   /* ---------------------------------------------------------------- 2. One outlier in a regression */
 
-  // Least squares on 40 points plus the pointer. The band is a 95% interval for the line, with HC1 standard errors.
+  // Least squares on 40 simulated points plus the pointer. The band is a 95% interval for the line, with HC1 standard errors.
+  // Outlier and influence are kept apart, as in the textbooks: an outlier is far from the line the others draw (studentized
+  // residual above 3), an influential point changes the slope a lot (DFBETAS above 2 over the root of n).
   function outlier() {
     const random = seeded(21);
     const sample = Array.from({ length: 40 }, () => { const x = .1 + .8 * random(); return [x, .3 + .38 * x + normal(random) * (.045 + .09 * x)]; });
@@ -123,15 +125,20 @@
         for (const [x, y] of data) v += ((1 / n + (at - mx) * (x - mx) / xx) * (y - a - b * x)) ** 2;
         return Math.sqrt(v * n / (n - 2));
       };
-      return { a, b, se };
+      return { a, b, se, mx, xx, s: Math.sqrt(data.reduce((t, [x, y]) => t + (y - a - b * x) ** 2, 0) / (n - 2)) };
     };
     const without = fit(sample), you = () => [m.x, 1 - m.y];
+    const judge = (x, y) => {
+      const n = sample.length + 1, now = fit([...sample, [x, y]]);
+      return { now, off: Math.abs(y - without.a - without.b * x) / (without.s * Math.sqrt(1 + 1 / (n - 1) + (x - without.mx) ** 2 / without.xx)), pull: Math.abs(now.b - without.b) / (without.s / Math.sqrt(now.xx)), cut: 2 / Math.sqrt(n) };
+    };
     return {
-      sample, fit, source: ['Hansen, Econometrics, ch. 3'], start: [.93, .8],
+      sample, fit, judge, source: ['Simulated data. See Hansen, Econometrics, ch. 3'], start: [.93, .8],
       say() {
-        const [x, y] = you(), now = fit([...sample, [x, y]]), slopes = `Slope ${signed(without.b)} without you, ${signed(now.b)} with you.`;
-        if (Math.abs(y - without.a - without.b * x) < .07) return `You are one more observation. You fit right in. ${slopes}`;
-        return Math.abs(now.b - without.b) < .015 ? `You are an outlier in the middle, so almost no leverage. ${slopes}` : `You are the outlier. ${slopes}`;
+        const { now, off, pull, cut } = judge(...you()), slopes = `Slope ${signed(without.b)} without you, ${signed(now.b)} with you.`;
+        if (off <= 2) return `You are one more observation. You fit right in. ${slopes}`;
+        if (off <= 3) return `You look unusual, but one point in twenty does. ${slopes}`;
+        return `You are an outlier, ${off.toFixed(1)} standard errors off the line, ${pull > cut ? 'and an influential one' : 'but with too little leverage to matter'}. ${slopes}`;
       },
       draw() {
         const P = (x, y) => [x * W, (1 - y) * H], [x, y] = you(), now = fit([...sample, [x, y]]), line = at => now.a + now.b * at, up = [], down = [];
@@ -256,7 +263,7 @@
     };
     const read = (x, u) => { const at = steady(u), w = clamp(x, .01, .99), trapped = at.length === 3; return { at, w, u, trapped, out: trapped ? w > at[1] : at[0] > .5 }; };
     return {
-      tomorrow, steady, read, source: ['Balboni et al. (2022)', 'Quarterly Journal of Economics'], start: [.36, .5],
+      tomorrow, steady, read, source: ['Stylized curve, after Balboni et al. (2022)', 'Quarterly Journal of Economics'], start: [.36, .5],
       say() {
         const q = read(m.x, 1 - m.y), close = q.trapped && Math.abs(q.w - q.at[1]) < .07;
         if (!q.trapped) return q.out ? 'You are born here. It no longer matters: the trap is gone.' : 'You are born here. It does not matter: nobody gets out.';
