@@ -9,6 +9,10 @@
   const SIZE = 9;
   const MINES = 10;
   const MAX_SECONDS = 999;
+  // One name for each mine: the usual ways an empirical paper blows up.
+  const MINE_NAMES = ['Endogeneity', 'Omitted Variable', 'Weak IV', 'Small N', 'Parallel Trends',
+    'Reverse Causality', 'Selection Bias', 'Bad Controls', 'Data Not Available', 'Reviewer 2'];
+  const STARS = [[30, '***'], [60, '**'], [120, '*']]; // seconds needed for each significance level
   // A button, not a link, so hovering does not show the address in the browser's status bar.
   const SECRET_LINK = '<button class="egg-secret" type="button">Hidden page</button>';
 
@@ -67,6 +71,7 @@
       <dialog class="egg-dialog" aria-labelledby="egg-win-title">
         <h2 id="egg-win-title">You did it!</h2>
         <p class="egg-result"></p>
+        <p class="egg-legend">*** 30s &nbsp; ** 60s &nbsp; * 120s</p>
         <p>${SECRET_LINK}</p>
         <button class="egg-again" type="button">Play again</button>
       </dialog>`);
@@ -83,7 +88,7 @@
     host.append(game, dialog);
 
     // status: ready → playing → won | lost
-    let status, mine, near, open, flag, hits, openCount, flagCount, seconds;
+    let status, mine, near, open, flag, hits, names, openCount, flagCount, seconds;
     let clock = 0, clockStart = 0, elapsed = 0, winTimer = 0, announced = false, current = 0;
 
     const digits = (n) => (n < 0 ? `-${String(-n).padStart(2, '0')}` : String(n).padStart(3, '0'));
@@ -112,7 +117,7 @@
       clock = setInterval(() => {
         readClock();
         paintBar();
-        if (seconds >= MAX_SECONDS) stopClock(); // the clock ends here; the game itself can go on
+        if (seconds >= MAX_SECONDS) { stopClock(); paintNote(); } // the clock ends here; the game itself can go on
       }, 200);
     };
     const announceWin = () => {
@@ -139,7 +144,7 @@
         label = near[i] ? `${near[i]} nearby` : 'empty';
       } else if (status === 'lost' && mine[i] && !flag[i]) {
         look = hits.includes(i) ? 'is-open is-hit' : 'is-open';
-        content = ICONS.mine; label = 'mine';
+        content = ICONS.mine; label = `mine, ${names[i]}`;
       } else if (status === 'lost' && flag[i] && !mine[i]) {
         look = 'is-open is-wrong';
         content = ICONS.mine + ICONS.cross; label = 'wrong flag';
@@ -151,11 +156,26 @@
       cells[i].setAttribute('aria-label', `Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}, ${label}`);
     }
 
-    function paintNote() {
+    // Losses in a row, kept for this tab so that reloading does not clear the record.
+    const losses = {
+      get count() { try { return Number(sessionStorage.getItem('egg-losses')) || 0; } catch (_) { return losses.spare; } },
+      set count(n) { losses.spare = n; try { sessionStorage.setItem('egg-losses', String(n)); } catch (_) {} },
+      spare: 0
+    };
+
+    // On a lost board, `peek` is the cell being pointed at: every mine has a name to read.
+    function paintNote(peek = -1) {
       let text = '';
-      if (status === 'lost') text = 'Boom. Press the face to try again.';
-      else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed, at least one is wrong.`;
-      else if (status === 'playing' && flagCount > MINES) text = `There are only ${MINES} mines.`;
+      if (status === 'lost') {
+        let first = `You hit ${names[hits[0]]}${hits.length > 1 ? `, plus ${hits.length - 1} more` : ''}.`;
+        if (peek >= 0 && hits.includes(peek)) first = `You hit ${names[peek]}.`;
+        else if (peek >= 0 && mine[peek]) first = `${flag[peek] ? 'You caught' : 'This one was'} ${names[peek]}.`;
+        else if (peek >= 0 && flag[peek]) first = 'False positive. No mine here.';
+        const runs = losses.count;
+        text = `${first}\n${runs && runs % 5 === 0 ? `That's ${runs} specifications. Did you pre-register?` : 'Press the face to try again.'}`;
+      } else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed. At least one is spurious.`;
+      else if (status === 'playing' && flagCount > MINES) text = `${flagCount} flags for ${MINES} mines. You are overfitting.`;
+      else if (status === 'playing' && seconds >= MAX_SECONDS) text = 'Still under review.';
       if (status === 'won') note.innerHTML = SECRET_LINK;
       else if (text) { if (note.textContent !== text) note.textContent = text; }
       else if (!note.querySelector('.egg-help')) {
@@ -181,6 +201,7 @@
       open = Array(total).fill(false);
       flag = Array(total).fill(false);
       hits = [];
+      names = {};
       openCount = flagCount = seconds = elapsed = 0;
       announced = false;
       paint();
@@ -195,6 +216,8 @@
         [pool[k], pool[pick]] = [pool[pick], pool[k]];
         mine[pool[k]] = true;
       }
+      const spare = MINE_NAMES.slice();
+      for (let i = 0; i < total; i++) if (mine[i]) names[i] = spare.splice(Math.floor(Math.random() * spare.length), 1)[0];
       for (let i = 0; i < total; i++) near[i] = neighbours[i].filter(n => mine[n]).length;
     }
 
@@ -216,6 +239,7 @@
       if (struck.length) {
         status = 'lost';
         hits = struck;
+        losses.count += 1;
         stopClock();
       } else if (cleared()) {
         status = 'won';
@@ -224,7 +248,9 @@
         flagCount = MINES;
         open = mine.map(isMine => !isMine);
         openCount = total - MINES;
-        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds}${seconds >= MAX_SECONDS ? '+' : ''} ${seconds === 1 ? 'second' : 'seconds'}.`;
+        losses.count = 0;
+        const stars = (STARS.find(([limit]) => seconds <= limit) || [0, ''])[1];
+        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds}${seconds >= MAX_SECONDS ? '+' : ''}${stars} ${seconds === 1 ? 'second' : 'seconds'}.${stars ? '' : '\nNot significant, but the sign is right.'}`;
         announceWin();
       }
       paint();
@@ -333,9 +359,14 @@
       lastNumberAt = now;
       if (twice || event.detail === 0) openAround(i); // detail 0: Enter or Space on the keyboard
     });
+    // Reading the names on a lost board: point at a mine, tap it, or move to it with the arrow keys.
+    const peekAt = (event) => { if (status === 'lost') paintNote(indexOf(event)); };
+    board.addEventListener('pointerover', peekAt);
+    board.addEventListener('pointerleave', event => { if (status === 'lost' && event.pointerType === 'mouse') paintNote(); });
     board.addEventListener('focusin', event => {
       const i = indexOf(event);
       if (i < 0) return;
+      peekAt(event);
       cells[current].tabIndex = -1;
       current = i;
       cells[i].tabIndex = 0;
