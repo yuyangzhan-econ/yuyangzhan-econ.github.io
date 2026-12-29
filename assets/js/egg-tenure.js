@@ -259,6 +259,8 @@
     return {
       pause() { clearTimeout(winTimer); if (dialog.open) dialog.close(); },
       resume() { if (status === 'won' && !announced) announceWin(); },
+      restart: reset,
+      get idle() { return moves === 0 || status === 'lost'; },
       get dialogOpen() { return dialog.open; }
     };
   }

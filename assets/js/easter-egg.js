@@ -11,7 +11,7 @@
   const MAX_SECONDS = 999;
   // One name for each mine: the usual ways an empirical paper blows up.
   const MINE_NAMES = ['Endogeneity', 'Omitted Variable', 'Weak IV', 'Small N', 'Parallel Trends',
-    'Reverse Causality', 'Selection Bias', 'Bad Controls', 'Data Not Available', 'Reviewer 2'];
+    'Reverse Causality', 'Selection Bias', 'Bad Controls', 'Data Not Available', 'Referee 2'];
   const STARS = [[30, '***'], [60, '**'], [120, '*']]; // seconds needed for each significance level
   // A button, not a link, so hovering does not show the address in the browser's status bar.
   const SECRET_LINK = '<button class="egg-secret" type="button">Hidden page</button>';
@@ -407,6 +407,8 @@
         if (status === 'playing') startClock();
         else if (status === 'won' && !announced) announceWin();
       },
+      restart: reset,
+      get idle() { return status === 'ready' || status === 'lost'; },
       get dialogOpen() { return dialog.open; }
     };
   }
@@ -419,14 +421,40 @@
   arc.style.strokeDasharray = String(RING);
   document.body.append(ring);
 
-  // Every game takes (host, kit) and returns { pause, resume, dialogOpen }. Others register in window.eggGames.
+  // Every game takes (host, kit) and returns { pause, resume, restart, idle, dialogOpen }.
+  // Others register themselves in window.eggGames before this file runs.
   const GAMES = { minesweeper: createMinesweeper, ...window.eggGames };
-  const CURRENT_GAME = 'minesweeper';
-  const kit = {
-    el, setFace, openSecretFrom, closeOnBackdrop, secretLink: SECRET_LINK,
-    isActive: () => place === 'game' && !game.dialogOpen,
-    focusPanel: () => panel.focus({ preventScroll: true })
+  const made = {};           // each game is built once, then restarted whenever it is drawn again
+  let current = '';
+  const lastGame = {
+    get() { try { return localStorage.getItem('egg-last-game') || current; } catch (_) { return current; } },
+    set(name) { try { localStorage.setItem('egg-last-game', name); } catch (_) {} }
   };
+
+  // Any game but the one drawn last.
+  function pickGame() {
+    const others = Object.keys(GAMES).filter(name => name !== lastGame.get());
+    return others[Math.floor(Math.random() * others.length)];
+  }
+
+  function deal() {
+    const name = pickGame();
+    if (game) game.pause();
+    current = name;
+    lastGame.set(name);
+    if (!made[name]) {
+      const host = document.createElement('div');
+      const kit = {
+        el, setFace, openSecretFrom, closeOnBackdrop, secretLink: SECRET_LINK,
+        isActive: () => place === 'game' && current === name && !game.dialogOpen,
+        focusPanel: () => panel.focus({ preventScroll: true })
+      };
+      made[name] = { host, game: GAMES[name](host, kit) };
+    }
+    game = made[name].game;
+    panel.querySelector('.egg-stage').replaceChildren(made[name].host);
+    game.restart();
+  }
 
   let panel = null, game = null;
   let place = 'page';              // 'page' | 'moving' | 'game'
@@ -439,10 +467,10 @@
 
   function build() {
     if (panel) return;
-    panel = el('<div class="egg-panel" role="region" aria-label="Hidden game" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><div class="egg-stage"></div></div>');
+    panel = el('<div class="egg-panel" role="region" aria-label="Hidden game" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><button class="egg-switch" type="button" aria-label="Switch to another game"><span aria-hidden="true">↻</span> Switch</button><div class="egg-stage"></div></div>');
     document.body.append(panel);
-    game = GAMES[CURRENT_GAME](panel.querySelector('.egg-stage'), kit);
     panel.querySelector('.egg-back').addEventListener('click', leave);
+    panel.querySelector('.egg-switch').addEventListener('click', () => { deal(); panel.focus({ preventScroll: true }); });
   }
 
   const atBottom = () => window.innerHeight + window.scrollY >= root.scrollHeight - 3;
@@ -550,6 +578,7 @@
   function show(addToHistory, instant) {
     if (place !== 'page') return;
     build();
+    if (!game || game.idle) deal(); // an unfinished or won game is still there on return
     const gutter = window.innerWidth - root.clientWidth;
     locked = true;
     root.classList.add('egg-lock');
