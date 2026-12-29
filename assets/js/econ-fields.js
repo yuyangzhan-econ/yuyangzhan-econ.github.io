@@ -1,9 +1,10 @@
 /* Quiet backgrounds taken from economics, desktop only. One figure each: a few lines, computed from the model,
-   and the pointer is one thing in the theory. A visit draws one of them; nothing moves unless the mouse does. */
+   and the pointer is one thing in the theory. Nothing moves unless the mouse does. A small switch under the profile
+   steps through them; its name opens a fan with all of them. The choice is remembered on this computer. */
 (() => {
   'use strict';
   const root = document.documentElement;
-  const desktop = window.matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)');
+  const desktop = window.matchMedia('(min-width: 701px) and (hover: hover) and (pointer: fine)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let g = null, W = 0, H = 0, C = {};
@@ -339,48 +340,45 @@
     };
   }
 
-  const SCENES = { edgeworth, outlier, instrument, discontinuity, solow, median, trap };
+  /* ---------------------------------------------------------------- The list, in the order the arrows go through it */
+
+  const FIRST = 'regression';
+  const LIST = [
+    { key: 'regression', name: 'Regression', make: outlier, icon: '<path d="M4 23 28 11"/><path class="k" d="M4 21 28 15"/><circle class="d" cx="9" cy="19" r="1.3"/><circle class="d" cx="14" cy="21" r="1.3"/><circle class="d" cx="19" cy="13" r="1.3"/><circle class="r" cx="25" cy="25" r="2"/><path class="r" d="M25 23V15.8"/>' },
+    { key: 'weak-instrument', name: 'Weak instrument', make: instrument, icon: '<path d="M3 26H29M12 5V26"/><path class="r" d="M21 5V26"/><path class="k" d="M3 25.5C9 25 10 11 14 11S19 25 29 25.5"/>' },
+    { key: 'regression-discontinuity', name: 'Regression discontinuity', make: discontinuity, icon: '<path stroke-dasharray="2 2.5" d="M16 4V28"/><path class="k" d="M4 25 16 20M16 12 28 7"/><path class="r" d="M16 20V12"/>' },
+    { key: 'edgeworth-box', name: 'Edgeworth box', make: edgeworth, icon: '<path d="M4 28C15 25 25 17 28 4"/><path class="k" d="M7 7C8 17 16 24 26 25M7 7C17 8 25 15 26 25"/><circle class="r" cx="7" cy="7" r="1.7"/>' },
+    { key: 'median-voter', name: 'Median voter', make: median, icon: '<path d="M3 26C9 26 10 8 16 8S23 26 29 26ZM16 4V8"/><path class="k" d="M20 11.5V26"/><path class="r" d="M17.6 8.5V26"/>' },
+    { key: 'solow-model', name: 'Solow model', make: solow, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 28C6 14 16 10 29 9"/><path class="r" d="M8.5 28V17.5H14.5V13.3H18.7"/>' },
+    { key: 'poverty-trap', name: 'Poverty trap', make: trap, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 26C16 26 15 7 29 7"/><circle class="r" cx="16" cy="16" r="1.8"/>' },
+    { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' }
+  ];
 
   /* ---------------------------------------------------------------- Stage */
 
-  function start(name) {
-    const canvas = document.createElement('canvas'), note = document.createElement('p'), scene = SCENES[name]();
-    const words = document.createElement('span'), source = document.createElement('small');
-    canvas.className = 'econ-field'; note.className = 'econ-note';
-    canvas.setAttribute('aria-hidden', 'true'); note.setAttribute('aria-hidden', 'true');
-    source.textContent = scene.source; note.append(words, source); document.body.prepend(canvas); document.body.append(note);
-    g = canvas.getContext('2d'); [m.x, m.y] = scene.start;
-    const header = document.querySelector('.site-header'), profile = document.querySelector('.profile'), main = document.querySelector('main'), footer = document.querySelector('.site-footer');
-    const goal = { ...m }; let top = 0, frame = 0, last = 0, noteOn = false, seen = null;
+  function stage() {
+    const canvas = document.createElement('canvas'), header = document.querySelector('.site-header'), columns = [...document.querySelectorAll('.profile, main')];
+    canvas.className = 'econ-field'; canvas.setAttribute('aria-hidden', 'true');
+    g = canvas.getContext('2d'); document.body.prepend(canvas); root.classList.add('has-econ-field');
+    const built = {}, goal = { x: .5, y: .5 }; let scene = null, top = 0, frame = 0, last = 0, seen = null, fade = 0, listener = () => {};
 
-    // The writing comes first: the drawing is fainter behind it, and gone behind the note.
+    // The writing comes first: the drawing is fainter behind it.
     function quiet() {
-      const soft = 56, l = Math.min(profile.getBoundingClientRect().left, main.getBoundingClientRect().left) - soft, w = main.getBoundingClientRect().right + soft - l;
+      const boxes = columns.map(node => node.getBoundingClientRect()), soft = 56, l = Math.min(...boxes.map(b => b.left)) - soft, w = Math.max(...boxes.map(b => b.right)) + soft - l;
       const shade = g.createLinearGradient(l, 0, l + w, 0);
       for (const [at, alpha] of [[0, 0], [soft / w, .5], [1 - soft / w, .5], [1, 0]]) shade.addColorStop(at, `rgba(0,0,0,${alpha})`);
-      g.globalCompositeOperation = 'destination-out'; g.fillStyle = shade; g.fillRect(l, 0, w, top + H);
-      if (noteOn) {
-        const b = note.getBoundingClientRect();
-        for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(b.left - 14 + i * 2, b.top - 12 + i * 2, b.width + 20 - i * 4, b.height + 24 - i * 4); }
-      }
-      g.globalCompositeOperation = 'source-over';
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = shade; g.fillRect(l, 0, w, top + H); g.globalCompositeOperation = 'source-over';
     }
     function paint(dt = 0) {
       g.clearRect(0, 0, W, top + H);
+      if (!scene) { listener('', ''); return false; }
       g.save(); g.translate(0, top); g.beginPath(); g.rect(0, 0, W, H); g.clip(); const busy = scene.draw(dt); g.restore();
-      const line = scene.say(); if (words.textContent !== line) words.textContent = line;
-      quiet(); return busy;
-    }
-    // The note sits in the empty lower left corner, and only while nothing else is there.
-    function placeNote() {
-      const b = note.getBoundingClientRect(), on = profile.getBoundingClientRect().bottom + 24 < b.top && footer.getBoundingClientRect().top > b.bottom + 10;
-      if (on === noteOn) return false;
-      noteOn = on; note.classList.toggle('is-on', on); return true;
+      quiet(); listener(scene.say(), scene.source); return busy;
     }
     function size() {
       const r = Math.min(window.devicePixelRatio || 1, 2); top = header.offsetHeight; W = root.clientWidth; H = Math.max(1, window.innerHeight - top);
       canvas.width = Math.round(W * r); canvas.height = Math.round((top + H) * r); canvas.style.width = `${W}px`; canvas.style.height = `${top + H}px`;
-      g.setTransform(r, 0, 0, r, 0, 0); placeNote(); paint();
+      g.setTransform(r, 0, 0, r, 0, 0); paint();
     }
     function step(now) {
       const dt = clamp((now - last) / 1000, .001, .05), ease = 1 - Math.exp(-dt * 11); last = now;
@@ -388,33 +386,101 @@
       const busy = paint(dt);
       frame = busy || m.x !== goal.x || m.y !== goal.y ? requestAnimationFrame(step) : 0;   // nothing runs while the mouse rests
     }
-    const locked = () => root.classList.contains('egg-lock');                                // a hidden game covers the page
+    // Every figure opens in a pose that shows its point, and keeps it until the mouse is back on the page.
+    function show(item) {
+      const swap = () => {
+        fade = 0; scene = item.make ? built[item.key] = built[item.key] || item.make() : null;
+        if (scene) { [m.x, m.y] = scene.start; Object.assign(goal, m); }
+        paint(); canvas.classList.remove('is-changing');
+      };
+      clearTimeout(fade);
+      if (reducedMotion.matches || !scene) swap(); else { canvas.classList.add('is-changing'); fade = setTimeout(swap, 130); }
+    }
     window.addEventListener('pointermove', event => {
-      if (event.pointerType === 'touch' || reducedMotion.matches || !desktop.matches || locked()) return;
+      if (!scene || fade || event.pointerType === 'touch' || reducedMotion.matches || root.classList.contains('egg-lock')) return;
       const moved = seen && (event.clientX !== seen[0] || event.clientY !== seen[1]); seen = [event.clientX, event.clientY];
-      if (!moved) return;                                                                    // browsers also report a mouse that has not moved
+      if (!moved || (event.target.closest && event.target.closest('.econ-panel'))) return;   // browsers also report a mouse that has not moved
       goal.x = clamp(event.clientX / W, 0, 1); goal.y = clamp((event.clientY - top) / H, 0, 1);
       if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
     }, { passive: true });
-    window.addEventListener('scroll', () => { if (!locked() && placeNote() && !frame) paint(); }, { passive: true });
     window.addEventListener('resize', size, { passive: true });
     new MutationObserver(() => { colours(); paint(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     colours(); size();
+    return { show, listen(callback) { listener = callback; } };
   }
 
-  // A different one on every visit.
-  function pick() {
-    let last = ''; try { last = localStorage.getItem('econ-field') || ''; } catch (_) {}
-    const names = Object.keys(SCENES).filter(name => name !== last), name = names[Math.floor(Math.random() * names.length)];
-    try { localStorage.setItem('econ-field', name); } catch (_) {}
-    return name;
+  /* ---------------------------------------------------------------- Switch and fan */
+
+  function controls(scenery) {
+    const panel = document.createElement('div');
+    panel.className = 'econ-panel';
+    panel.innerHTML = `<div class="econ-switch" role="group" aria-label="Page background">
+        <button type="button" class="econ-step" data-step="-1" aria-label="Previous background"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+        <button type="button" class="econ-name" aria-haspopup="menu" aria-expanded="false" title="All backgrounds"></button>
+        <button type="button" class="econ-step" data-step="1" aria-label="Next background"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+        <div class="econ-fan" role="menu" aria-label="Backgrounds" hidden></div>
+      </div>
+      <p class="econ-note" aria-hidden="true"><span></span><small></small></p>`;
+    document.querySelector('.profile').append(panel);
+    const box = panel.querySelector('.econ-switch'), title = panel.querySelector('.econ-name'), fan = panel.querySelector('.econ-fan'), words = panel.querySelector('.econ-note span'), source = panel.querySelector('.econ-note small');
+    const items = LIST.map(item => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'econ-card'; button.setAttribute('role', 'menuitemradio'); button.tabIndex = -1;
+      button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${item.icon}</svg><span>${item.name}</span>`;
+      fan.append(button); return button;
+    });
+    const profile = panel.parentNode; let chosen = 0, showing = -1, open = false, closing = 0, ready = 0, leaving = 0;
+
+    const present = i => { if (i !== showing) { showing = i; scenery.show(LIST[i]); } };
+    function choose(i, keep = true) {
+      chosen = (i + LIST.length) % LIST.length; title.textContent = LIST[chosen].name; present(chosen);
+      items.forEach((button, k) => button.setAttribute('aria-checked', String(k === chosen)));
+      if (keep) { try { localStorage.setItem('econ-background', LIST[chosen].key); } catch (_) {} }
+    }
+    // Cards stand along a gentle arc, like files fanning out of the Dock: upwards if there is room, otherwise downwards.
+    function unfold() {
+      const b = box.getBoundingClientRect(), GAP = 42, RADIUS = 1050, up = b.top - document.querySelector('.site-header').offsetHeight > GAP * LIST.length + 14;
+      items.forEach((button, i) => {
+        const turn = (i * GAP + 38) / RADIUS, x = RADIUS * (1 - Math.cos(turn)), y = RADIUS * Math.sin(turn) * (up ? -1 : 1);
+        button.style.setProperty('--to', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${((up ? 1 : -1) * turn * 180 / Math.PI).toFixed(2)}deg)`);
+        button.style.setProperty('--wait', `${i * 14}ms`);
+      });
+      clearTimeout(closing); open = true; clearTimeout(ready); ready = setTimeout(() => fan.classList.add('is-ready'), reducedMotion.matches ? 0 : 340); fan.hidden = false; void fan.offsetWidth; fan.classList.add('is-open'); profile.classList.add('is-choosing'); title.setAttribute('aria-expanded', 'true');
+    }
+    function fold(focus) {
+      if (!open) return;
+      open = false; clearTimeout(leaving); clearTimeout(ready); fan.classList.remove('is-open', 'is-ready'); profile.classList.remove('is-choosing'); title.setAttribute('aria-expanded', 'false'); present(chosen);
+      closing = setTimeout(() => { fan.hidden = true; }, reducedMotion.matches ? 0 : 240); if (focus) title.focus({ preventScroll: true });
+    }
+    panel.querySelectorAll('.econ-step').forEach(button => button.addEventListener('click', () => { fold(); choose(chosen + Number(button.dataset.step)); }));
+    title.addEventListener('click', event => { if (open) { fold(); return; } unfold(); if (!event.detail) items[chosen].focus({ preventScroll: true }); });   // detail is 0 from the keyboard
+    items.forEach((button, i) => {
+      button.addEventListener('pointermove', () => { if (open) { clearTimeout(leaving); present(i); } });   // a preview, not a choice
+      button.addEventListener('focus', () => { if (open) present(i); });
+      button.addEventListener('click', event => { choose(i); fold(!event.detail); });
+    });
+    fan.addEventListener('pointerleave', () => { clearTimeout(leaving); leaving = setTimeout(() => { if (open) present(chosen); }, 180); });
+    panel.addEventListener('keydown', event => {
+      if (!open) return;
+      const at = items.indexOf(document.activeElement), up = fan.querySelector('.econ-card').style.getPropertyValue('--to').includes(', -') ? 1 : -1;
+      const to = { ArrowUp: at + up, ArrowDown: at < 0 ? 0 : at - up, Home: 0, End: LIST.length - 1 }[event.key];
+      if (event.key === 'Escape') { event.preventDefault(); fold(true); } else if (event.key === 'Tab') fold();
+      else if (to !== undefined) { event.preventDefault(); items[(to + LIST.length) % LIST.length].focus({ preventScroll: true }); }
+    });
+    document.addEventListener('pointerdown', event => { if (open && !box.contains(event.target)) fold(); });
+    window.addEventListener('scroll', () => fold(), { passive: true }); window.addEventListener('resize', () => fold(), { passive: true });
+    scenery.listen((text, from) => { if (words.textContent !== text) words.textContent = text; if (source.textContent !== from) source.textContent = from; });
+
+    let saved = ''; try { saved = localStorage.getItem('econ-background') || ''; } catch (_) {}
+    const start = LIST.findIndex(item => item.key === saved);
+    choose(start < 0 ? LIST.findIndex(item => item.key === FIRST) : start, false);
   }
 
   let begun = false;
   const begin = () => {
     if (begun || !desktop.matches) return;
     begun = true;
-    try { start(pick()); } catch (error) { document.querySelectorAll('.econ-field, .econ-note').forEach(node => node.remove()); console.warn('Background unavailable:', error); }
+    try { controls(stage()); } catch (error) { document.querySelectorAll('.econ-field, .econ-panel').forEach(node => node.remove()); console.warn('Background unavailable:', error); }
   };
   begin();
   desktop.addEventListener('change', begin);
