@@ -62,6 +62,7 @@
 .n5 { color: var(--n5); } .n6 { color: var(--n6); } .n7 { color: var(--n7); } .n8 { color: var(--n8); }
 .egg-note { min-height: 44px; line-height: 22px; margin: 16px -20px 0; white-space: pre-line; text-align: center; color: var(--muted); font-size: 14px; }
 .egg-help--touch { display: none; }
+@media (max-width: 360px) { .egg-note { font-size: 13px; } }
 @media (hover: hover) {
   .egg-game:not([data-status="won"]):not([data-status="lost"]) .egg-cell:not(.is-open):hover { background: var(--egg-hover); }
 }

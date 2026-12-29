@@ -163,6 +163,7 @@
       spare: 0
     };
 
+    // One message at a time, first match wins: won, lost, flags all used, too many flags, clock at its limit, help.
     // On a lost board, `peek` is the cell being pointed at: every mine has a name to read.
     function paintNote(peek = -1) {
       let text = '';
@@ -171,8 +172,7 @@
         if (peek >= 0 && hits.includes(peek)) first = `You hit ${names[peek]}.`;
         else if (peek >= 0 && mine[peek]) first = `${flag[peek] ? 'You caught' : 'This one was'} ${names[peek]}.`;
         else if (peek >= 0 && flag[peek]) first = 'False positive. No mine here.';
-        const runs = losses.count;
-        text = `${first}\n${runs && runs % 5 === 0 ? `That's ${runs} specifications. Did you pre-register?` : 'Press the face to try again.'}`;
+        text = `${first}\n${losses.count >= 5 ? 'You should retake econometrics… or Minesweeper.' : 'Press the face to try again.'}`;
       } else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed. At least one is spurious.`;
       else if (status === 'playing' && flagCount > MINES) text = `${flagCount} flags for ${MINES} mines. You are overfitting.`;
       else if (status === 'playing' && seconds >= MAX_SECONDS) text = 'Still under review.';
