@@ -22,13 +22,14 @@
 /* Pull */
 .egg-edge, .egg-edge body { overscroll-behavior-y: none; }
 .egg-lock { overflow: hidden; }
+main:focus { outline: 0; }
 .egg-ring { position: fixed; z-index: 61; left: 50%; bottom: -42px; width: 36px; height: 36px; margin-left: -18px; opacity: 0; pointer-events: none; }
 .egg-ring svg { display: block; width: 100%; height: 100%; }
 .egg-ring circle { fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: butt; }
 .egg-pulling .egg-ring { transform: translateY(calc(var(--egg-ring) * -1)); }
 .egg-pulling .site-shell, .egg-pulling .site-footer { transform: translateY(calc(var(--egg-lift) * -1)); }
 .egg-pulling-back .egg-ring { bottom: auto; top: -42px; transform: translateY(var(--egg-ring)); }
-.egg-pulling-back .egg-stage, .egg-pulling-back .egg-back { transform: translateY(var(--egg-lift)); }
+.egg-pulling-back .egg-stage, .egg-pulling-back .egg-back, .egg-pulling-back .egg-switch { transform: translateY(var(--egg-lift)); }
 
 /* Slide */
 .egg-panel { position: fixed; z-index: 60; inset: 0; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; background: var(--bg); visibility: hidden; transform: translateY(100%); outline: 0; }
@@ -36,12 +37,13 @@
 .egg-open .egg-panel { transform: none; }
 .egg-open .site-header, .egg-open .site-shell, .egg-open .site-footer { transform: translateY(-100vh); }
 .egg-moving .egg-panel, .egg-moving .site-header, .egg-moving .site-shell, .egg-moving .site-footer,
-.egg-moving .egg-stage, .egg-moving .egg-back { transition: transform var(--egg-move); }
+.egg-moving .egg-stage, .egg-moving .egg-back, .egg-moving .egg-switch { transition: transform var(--egg-move); }
 .egg-moving .egg-ring { opacity: 0 !important; transition: opacity .25s ease; }
 
 /* Board */
 .egg-back { flex: none; align-self: center; margin-top: 18px; padding: 8px 14px; border: 0; background: none; color: var(--muted); font: 400 14px/1.3 var(--body-font); cursor: pointer; }
-.egg-back:hover { color: var(--text); }
+.egg-switch { position: absolute; top: 18px; right: max(6px, calc((100vw - 1180px) / 2)); padding: 8px 14px; border: 0; background: none; color: var(--muted); font: 400 14px/1.3 var(--body-font); cursor: pointer; }
+.egg-back:hover, .egg-switch:hover { color: var(--text); }
 .egg-stage { margin: auto; padding: 12px 20px 64px; }
 .egg-game { --egg-cell: min(34px, calc((100vw - 42px) / 9)); width: calc(var(--egg-cell) * 9 + 1px); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .egg-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 12px; color: var(--muted); font: 400 17px/1 var(--body-font); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
@@ -60,21 +62,65 @@
 .egg-flag { fill: var(--egg-red); }
 .n1 { color: var(--n1); } .n2 { color: var(--n2); } .n3 { color: var(--n3); } .n4 { color: var(--n4); }
 .n5 { color: var(--n5); } .n6 { color: var(--n6); } .n7 { color: var(--n7); } .n8 { color: var(--n8); }
-.egg-note { min-height: 44px; line-height: 22px; margin: 16px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.egg-note { min-height: 44px; line-height: 22px; margin: 16px -20px 0; white-space: pre-line; text-align: center; color: var(--muted); font-size: 14px; }
+.egg-note strong { font-weight: 700; }
 .egg-help--touch { display: none; }
+@media (max-width: 360px) { .egg-note { font-size: 13px; } }
 @media (hover: hover) {
   .egg-game:not([data-status="won"]):not([data-status="lost"]) .egg-cell:not(.is-open):hover { background: var(--egg-hover); }
+}
+@media (hover: hover) {
+  .egg-game[data-status="lost"] .egg-cell:has(svg):hover { box-shadow: inset 0 0 0 2px var(--muted); }
 }
 @media (hover: none) and (pointer: coarse) {
   .egg-help--mouse { display: none; }
   .egg-help--touch { display: inline; }
 }
 
+/* Academic ladder (2048) */
+.egg-tenure { --egg-cell: min(76px, calc((100vw - 42px) / 4)); width: calc(var(--egg-cell) * 4 + 1px); touch-action: none; }
+.egg-tenure .egg-bar { font-size: 15px; letter-spacing: .02em; }
+.egg-ladder { position: relative; display: grid; grid-template-columns: repeat(4, var(--egg-cell)); border: solid var(--egg-line); border-width: 1px 0 0 1px; overflow: hidden; cursor: grab; }
+.egg-ladder i { height: var(--egg-cell); border: solid var(--egg-line); border-width: 0 1px 1px 0; }
+.egg-tile { position: absolute; top: 0; left: 0; width: calc(var(--egg-cell) - 1px); height: calc(var(--egg-cell) - 1px); transform: translate(calc(var(--c) * var(--egg-cell)), calc(var(--r) * var(--egg-cell))); transition: transform .11s ease-out; }
+.egg-tile span { display: grid; place-items: center; height: 100%; background: var(--t); color: var(--ink); font: 600 clamp(11px, 3.6vw, 13.5px)/1 var(--body-font); }
+.egg-tile[data-level="1"] span { font-size: clamp(10.5px, 3.2vw, 12.5px); }
+.egg-tile.is-new span { animation: egg-new .16s .06s ease-out backwards; }
+.egg-tile.is-merged { z-index: 1; }
+.egg-tile.is-merged span { animation: egg-merge .16s ease-out; }
+.egg-tile.is-cut span { transform: scale(.4); opacity: 0; transition: transform .24s ease-in, opacity .24s ease-in; }
+.egg-tile.is-first { z-index: 2; }
+.egg-tile.is-first span { animation: egg-first .5s cubic-bezier(.3,1.5,.5,1); }
+.egg-beat, .egg-word { display: inline-block; }
+.egg-beat { animation: egg-beat .34s cubic-bezier(.3,1.7,.5,1) backwards; }
+.egg-word { animation: egg-word .26s ease-out calc(.62s + var(--i) * .07s) backwards; }
+@keyframes egg-first { 0% { box-shadow: 0 0 0 0 var(--t); } 40% { transform: scale(1.16); box-shadow: 0 0 0 5px color-mix(in srgb, var(--t) 45%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes egg-beat { from { opacity: 0; transform: scale(.55); } }
+@keyframes egg-word { from { opacity: 0; transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) { .egg-beat, .egg-word, .egg-tile span { animation: none !important; } }
+@keyframes egg-new { from { transform: scale(.3); opacity: 0; } }
+@keyframes egg-merge { 45% { transform: scale(1.09); } }
+.egg-tile[data-level="1"] { --t: #f6f6f6; --ink: #555; } .egg-tile[data-level="2"] { --t: #e6e6e6; --ink: #333; }
+.egg-tile[data-level="3"] { --t: #cfcfcf; --ink: #1c1c1c; } .egg-tile[data-level="4"] { --t: #a9a9a9; --ink: #111; }
+.egg-tile[data-level="5"] { --t: #707070; --ink: #fff; } .egg-tile[data-level="6"] { --t: #333; --ink: #fff; }
+.egg-tile[data-level="7"] { --t: var(--link); --ink: #fff; }
+[data-theme="dark"] .egg-tile[data-level="1"] { --t: #313235; --ink: #c4c4c4; } [data-theme="dark"] .egg-tile[data-level="2"] { --t: #3f4044; --ink: #e2e2e2; }
+[data-theme="dark"] .egg-tile[data-level="3"] { --t: #53555a; --ink: #fff; } [data-theme="dark"] .egg-tile[data-level="4"] { --t: #85878d; --ink: #111; }
+[data-theme="dark"] .egg-tile[data-level="5"] { --t: #b4b6bb; --ink: #111; } [data-theme="dark"] .egg-tile[data-level="6"] { --t: #ececee; --ink: #111; }
+[data-theme="dark"] .egg-tile[data-level="7"] { --ink: #1c1c1c; }
+.egg-verdict { position: absolute; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: color-mix(in srgb, var(--bg) 93%, transparent); }
+.egg-verdict[hidden] { display: none; }
+.egg-verdict p { margin: 0; color: var(--text); font: 400 23px/1.2 var(--heading-font, Georgia, serif); }
+.egg-verdict button { padding: 8px 16px; border: 1px solid var(--text); background: var(--bg); color: var(--text); font: 500 14px/1.2 var(--body-font); cursor: pointer; }
+.egg-verdict button:hover { background: var(--text); color: var(--bg); }
+.egg-game[data-status="lost"] .egg-tile { opacity: .45; transition: opacity .3s ease; }
+
 /* Win */
 .egg-dialog { width: min(330px, calc(100vw - 40px)); padding: 28px 26px 22px; border: 1px solid var(--egg-line); border-radius: 0; background: var(--bg); color: var(--text); text-align: center; }
 .egg-dialog::backdrop { background: rgba(0,0,0,.28); }
 .egg-dialog h2 { margin-bottom: 8px; }
-.egg-result { color: var(--muted); }
+.egg-result { color: var(--muted); white-space: pre-line; }
+.egg-legend { margin-top: -6px; color: var(--muted); font-size: 12px; opacity: .8; }
 .egg-secret { padding: 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
 .egg-secret:hover { text-decoration: underline; text-underline-offset: 3px; }
 .egg-again { margin-top: 6px; padding: 7px 12px; border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }

@@ -1,4 +1,4 @@
-/* Easter egg: keep pulling past the bottom of the homepage to reach a small Minesweeper board.
+/* Easter egg: keep pulling past the bottom of the homepage to reach a small hidden game.
    Loaded only on pages with `easter_egg: true` in their front matter. No dependencies. */
 (() => {
   'use strict';
@@ -9,6 +9,10 @@
   const SIZE = 9;
   const MINES = 10;
   const MAX_SECONDS = 999;
+  // One name for each mine: the usual ways an empirical paper blows up.
+  const MINE_NAMES = ['Endogeneity', 'Omitted Variable', 'Weak IV', 'Small N', 'Parallel Trends',
+    'Reverse Causality', 'Selection Bias', 'Bad Controls', 'Data Not Available', 'Referee 2'];
+  const STARS = [[30, '***'], [60, '**'], [120, '*']]; // seconds needed for each significance level
   // A button, not a link, so hovering does not show the address in the browser's status bar.
   const SECRET_LINK = '<button class="egg-secret" type="button">Hidden page</button>';
 
@@ -41,7 +45,21 @@
     won: '<path d="M5 8.5h14"/><path d="M6 8.5h5v1.3a2.5 2.5 0 0 1-5 0ZM13 8.5h5v1.3a2.5 2.5 0 0 1-5 0Z" fill="currentColor"/><path d="M8 14.6c.9 1.5 2.3 2.3 4 2.3s3.1-.8 4-2.3"/>'
   };
 
-  function createGame(host) {
+  const setFace = (button, name) => {
+    if (button.dataset.face === name) return;
+    button.dataset.face = name;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/>${FACES[name]}</svg>`;
+  };
+  const openSecretFrom = (box) => box.addEventListener('click', event => {
+    if (event.target.closest('.egg-secret')) location.assign(SECRET_URL);
+  });
+  const closeOnBackdrop = (dialog) => dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect(); // the dialog's own padding is not "outside"
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+  });
+
+  function createMinesweeper(host) {
     const total = SIZE * SIZE;
     const neighbours = Array.from({ length: total }, (_, i) => {
       const row = Math.floor(i / SIZE), col = i % SIZE, list = [];
@@ -67,6 +85,7 @@
       <dialog class="egg-dialog" aria-labelledby="egg-win-title">
         <h2 id="egg-win-title">You did it!</h2>
         <p class="egg-result"></p>
+        <p class="egg-legend">*** 30s &nbsp; ** 60s &nbsp; * 120s</p>
         <p>${SECRET_LINK}</p>
         <button class="egg-again" type="button">Play again</button>
       </dialog>`);
@@ -75,25 +94,19 @@
     const countBox = game.querySelector('.egg-count');
     const timeBox = game.querySelector('.egg-time');
     const note = game.querySelector('.egg-note');
-    [game, dialog].forEach(box => box.addEventListener('click', event => {
-      if (event.target.closest('.egg-secret')) location.assign(SECRET_URL);
-    }));
+    [game, dialog].forEach(openSecretFrom);
     const cells = Array.from({ length: total }, () => el('<button class="egg-cell" type="button" tabindex="-1"></button>'));
     board.append(...cells);
     host.append(game, dialog);
 
     // status: ready → playing → won | lost
-    let status, mine, near, open, flag, hits, openCount, flagCount, seconds;
+    let status, mine, near, open, flag, hits, names, openCount, flagCount, seconds;
     let clock = 0, clockStart = 0, elapsed = 0, winTimer = 0, announced = false, current = 0;
 
     const digits = (n) => (n < 0 ? `-${String(-n).padStart(2, '0')}` : String(n).padStart(3, '0'));
     const over = () => status === 'won' || status === 'lost';
-    const setFace = (name) => {
-      if (face.dataset.face === name) return;
-      face.dataset.face = name;
-      face.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.7"/>${FACES[name]}</svg>`;
-    };
-    const restFace = () => setFace(status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'smile');
+    const setMood = (name) => setFace(face, name);
+    const restFace = () => setMood(status === 'won' ? 'won' : status === 'lost' ? 'lost' : 'smile');
 
     // Measured against real time, so a busy or background tab does not slow the clock down.
     const readClock = () => {
@@ -112,7 +125,7 @@
       clock = setInterval(() => {
         readClock();
         paintBar();
-        if (seconds >= MAX_SECONDS) stopClock(); // the clock ends here; the game itself can go on
+        if (seconds >= MAX_SECONDS) { stopClock(); paintNote(); } // the clock ends here; the game itself can go on
       }, 200);
     };
     const announceWin = () => {
@@ -139,7 +152,7 @@
         label = near[i] ? `${near[i]} nearby` : 'empty';
       } else if (status === 'lost' && mine[i] && !flag[i]) {
         look = hits.includes(i) ? 'is-open is-hit' : 'is-open';
-        content = ICONS.mine; label = 'mine';
+        content = ICONS.mine; label = `mine, ${names[i]}`;
       } else if (status === 'lost' && flag[i] && !mine[i]) {
         look = 'is-open is-wrong';
         content = ICONS.mine + ICONS.cross; label = 'wrong flag';
@@ -151,13 +164,29 @@
       cells[i].setAttribute('aria-label', `Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}, ${label}`);
     }
 
-    function paintNote() {
+    // Losses in a row, kept for this tab so that reloading does not clear the record.
+    const losses = {
+      get count() { try { return Number(sessionStorage.getItem('egg-losses')) || 0; } catch (_) { return losses.spare; } },
+      set count(n) { losses.spare = n; try { sessionStorage.setItem('egg-losses', String(n)); } catch (_) {} },
+      spare: 0
+    };
+
+    // One message at a time, first match wins: won, lost, flags all used, too many flags, clock at its limit, help.
+    // On a lost board, `peek` is the cell being pointed at: every mine has a name to read.
+    function paintNote(peek = -1) {
+      const name = (i) => `<strong>${names[i]}</strong>`;
       let text = '';
-      if (status === 'lost') text = 'Boom. Press the face to try again.';
-      else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed, at least one is wrong.`;
-      else if (status === 'playing' && flagCount > MINES) text = `There are only ${MINES} mines.`;
+      if (status === 'lost') {
+        let first = `You hit ${name(hits[0])}${hits.length > 1 ? `, plus ${hits.length - 1} more` : ''}.`;
+        if (peek >= 0 && hits.includes(peek)) first = `You hit ${name(peek)}.`;
+        else if (peek >= 0 && mine[peek]) first = `${flag[peek] ? 'You caught' : 'This one was'} ${name(peek)}.`;
+        else if (peek >= 0 && flag[peek]) first = 'False positive. No mine here.';
+        text = `${first}\n${losses.count >= 5 ? 'You should retake econometrics… or Minesweeper.' : 'Press the face to try again.'}`;
+      } else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed. At least one is spurious.`;
+      else if (status === 'playing' && flagCount > MINES) text = `${flagCount} flags for ${MINES} mines. You are overfitting.`;
+      else if (status === 'playing' && seconds >= MAX_SECONDS) text = 'Still under review.';
       if (status === 'won') note.innerHTML = SECRET_LINK;
-      else if (text) { if (note.textContent !== text) note.textContent = text; }
+      else if (text) { if (note.innerHTML !== text) note.innerHTML = text; }
       else if (!note.querySelector('.egg-help')) {
         note.innerHTML = '<span class="egg-help egg-help--mouse">Click to open, right-click to flag.<br>Double-click a number to open around it.</span><span class="egg-help egg-help--touch">Tap to open, hold to flag.<br>Double-tap a number to open around it.</span>';
       }
@@ -181,6 +210,7 @@
       open = Array(total).fill(false);
       flag = Array(total).fill(false);
       hits = [];
+      names = {};
       openCount = flagCount = seconds = elapsed = 0;
       announced = false;
       paint();
@@ -195,6 +225,8 @@
         [pool[k], pool[pick]] = [pool[pick], pool[k]];
         mine[pool[k]] = true;
       }
+      const spare = MINE_NAMES.slice();
+      for (let i = 0; i < total; i++) if (mine[i]) names[i] = spare.splice(Math.floor(Math.random() * spare.length), 1)[0];
       for (let i = 0; i < total; i++) near[i] = neighbours[i].filter(n => mine[n]).length;
     }
 
@@ -216,6 +248,7 @@
       if (struck.length) {
         status = 'lost';
         hits = struck;
+        losses.count += 1;
         stopClock();
       } else if (cleared()) {
         status = 'won';
@@ -224,7 +257,9 @@
         flagCount = MINES;
         open = mine.map(isMine => !isMine);
         openCount = total - MINES;
-        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds}${seconds >= MAX_SECONDS ? '+' : ''} ${seconds === 1 ? 'second' : 'seconds'}.`;
+        losses.count = 0;
+        const stars = (STARS.find(([limit]) => seconds <= limit) || [0, ''])[1];
+        dialog.querySelector('.egg-result').textContent = `Board cleared in ${seconds}${seconds >= MAX_SECONDS ? '+' : ''}${stars} ${seconds === 1 ? 'second' : 'seconds'}.${stars ? '' : '\nNot significant, but the sign is right.'}`;
         announceWin();
       }
       paint();
@@ -283,7 +318,7 @@
       dropHold();
       const i = indexOf(event);
       if (i < 0 || over()) return;
-      if (event.button === 0 && !event.ctrlKey && !flag[i]) { setFace('ooh'); showPressed(i); }
+      if (event.button === 0 && !event.ctrlKey && !flag[i]) { setMood('ooh'); showPressed(i); }
       if (pointer !== 'mouse' && event.isPrimary) {
         holdX = event.clientX; holdY = event.clientY;
         hold = setTimeout(() => {
@@ -333,9 +368,14 @@
       lastNumberAt = now;
       if (twice || event.detail === 0) openAround(i); // detail 0: Enter or Space on the keyboard
     });
+    // Reading the names on a lost board: point at a mine, tap it, or move to it with the arrow keys.
+    const peekAt = (event) => { if (status === 'lost') paintNote(indexOf(event)); };
+    board.addEventListener('pointerover', peekAt);
+    board.addEventListener('pointerleave', event => { if (status === 'lost' && event.pointerType === 'mouse') paintNote(); });
     board.addEventListener('focusin', event => {
       const i = indexOf(event);
       if (i < 0) return;
+      peekAt(event);
       cells[current].tabIndex = -1;
       current = i;
       cells[i].tabIndex = 0;
@@ -353,11 +393,7 @@
 
     face.addEventListener('click', reset);
     dialog.querySelector('.egg-again').addEventListener('click', reset);
-    dialog.addEventListener('click', event => {
-      if (event.target !== dialog) return;
-      const box = dialog.getBoundingClientRect(); // the dialog's own padding is not "outside"
-      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
-    });
+    closeOnBackdrop(dialog);
     reset();
 
     return {
@@ -371,6 +407,8 @@
         if (status === 'playing') startClock();
         else if (status === 'won' && !announced) announceWin();
       },
+      restart: reset,
+      get idle() { return status === 'ready' || status === 'lost'; },
       get dialogOpen() { return dialog.open; }
     };
   }
@@ -383,6 +421,41 @@
   arc.style.strokeDasharray = String(RING);
   document.body.append(ring);
 
+  // Every game takes (host, kit) and returns { pause, resume, restart, idle, dialogOpen }.
+  // Others register themselves in window.eggGames before this file runs.
+  const GAMES = { minesweeper: createMinesweeper, ...window.eggGames };
+  const made = {};           // each game is built once, then restarted whenever it is drawn again
+  let current = '';
+  const lastGame = {
+    get() { try { return localStorage.getItem('egg-last-game') || current; } catch (_) { return current; } },
+    set(name) { try { localStorage.setItem('egg-last-game', name); } catch (_) {} }
+  };
+
+  // Any game but the one drawn last.
+  function pickGame() {
+    const others = Object.keys(GAMES).filter(name => name !== lastGame.get());
+    return others[Math.floor(Math.random() * others.length)];
+  }
+
+  function deal() {
+    const name = pickGame();
+    if (game) game.pause();
+    current = name;
+    lastGame.set(name);
+    if (!made[name]) {
+      const host = document.createElement('div');
+      const kit = {
+        el, setFace, openSecretFrom, closeOnBackdrop, secretLink: SECRET_LINK,
+        isActive: () => place === 'game' && current === name && !game.dialogOpen,
+        focusPanel: () => panel.focus({ preventScroll: true })
+      };
+      made[name] = { host, game: GAMES[name](host, kit) };
+    }
+    game = made[name].game;
+    panel.querySelector('.egg-stage').replaceChildren(made[name].host);
+    game.restart();
+  }
+
   let panel = null, game = null;
   let place = 'page';              // 'page' | 'moving' | 'game'
   let locked = false;              // page scroll is held while the board is showing
@@ -394,10 +467,10 @@
 
   function build() {
     if (panel) return;
-    panel = el('<div class="egg-panel" role="region" aria-label="Minesweeper" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><div class="egg-stage"></div></div>');
+    panel = el('<div class="egg-panel" role="region" aria-label="Hidden game" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><button class="egg-switch" type="button" aria-label="Switch to another game"><span aria-hidden="true">↻</span> Switch</button><div class="egg-stage"></div></div>');
     document.body.append(panel);
-    game = createGame(panel.querySelector('.egg-stage'));
     panel.querySelector('.egg-back').addEventListener('click', leave);
+    panel.querySelector('.egg-switch').addEventListener('click', () => { deal(); panel.focus({ preventScroll: true }); });
   }
 
   const atBottom = () => window.innerHeight + window.scrollY >= root.scrollHeight - 3;
@@ -505,6 +578,7 @@
   function show(addToHistory, instant) {
     if (place !== 'page') return;
     build();
+    if (!game || game.idle) deal(); // an unfinished or won game is still there on return
     const gutter = window.innerWidth - root.clientWidth;
     locked = true;
     root.classList.add('egg-lock');
@@ -521,7 +595,13 @@
     game.pause();
     panel.inert = true;
     outside().forEach(node => { node.inert = false; });
-    move(false, () => release(performance.now()));
+    move(false, () => {
+      // Hand the keyboard back, or the arrow keys keep aiming at the closed panel.
+      const main = document.querySelector('main');
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+      release(performance.now());
+    });
   }
 
   // Leftover trackpad momentum must not carry the page away from the bottom, so wait for the wheel to rest.
@@ -591,7 +671,8 @@
 
   let touchY = null;
   window.addEventListener('touchstart', event => {
-    touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
+    // Games that are played by swiping keep their touches to themselves.
+    touchY = event.touches.length === 1 && !event.target.closest?.('[data-egg-swipe]') ? event.touches[0].clientY : null;
     dragged = 0;
   }, { passive: true });
   window.addEventListener('touchmove', event => {
