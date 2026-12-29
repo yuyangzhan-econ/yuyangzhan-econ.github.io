@@ -88,6 +88,15 @@ main:focus { outline: 0; }
 .egg-tile.is-merged { z-index: 1; }
 .egg-tile.is-merged span { animation: egg-merge .16s ease-out; }
 .egg-tile.is-cut span { transform: scale(.4); opacity: 0; transition: transform .24s ease-in, opacity .24s ease-in; }
+.egg-tile.is-first { z-index: 2; }
+.egg-tile.is-first span { animation: egg-first .5s cubic-bezier(.3,1.5,.5,1); }
+.egg-beat, .egg-word { display: inline-block; }
+.egg-beat { animation: egg-beat .34s cubic-bezier(.3,1.7,.5,1) backwards; }
+.egg-word { animation: egg-word .26s ease-out calc(.62s + var(--i) * .07s) backwards; }
+@keyframes egg-first { 0% { box-shadow: 0 0 0 0 var(--t); } 40% { transform: scale(1.16); box-shadow: 0 0 0 5px color-mix(in srgb, var(--t) 45%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes egg-beat { from { opacity: 0; transform: scale(.55); } }
+@keyframes egg-word { from { opacity: 0; transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) { .egg-beat, .egg-word, .egg-tile span { animation: none !important; } }
 @keyframes egg-new { from { transform: scale(.3); opacity: 0; } }
 @keyframes egg-merge { 45% { transform: scale(1.09); } }
 .egg-tile[data-level="1"] { --t: #f6f6f6; --ink: #555; } .egg-tile[data-level="2"] { --t: #e6e6e6; --ink: #333; }
@@ -98,7 +107,7 @@ main:focus { outline: 0; }
 [data-theme="dark"] .egg-tile[data-level="3"] { --t: #53555a; --ink: #fff; } [data-theme="dark"] .egg-tile[data-level="4"] { --t: #85878d; --ink: #111; }
 [data-theme="dark"] .egg-tile[data-level="5"] { --t: #b4b6bb; --ink: #111; } [data-theme="dark"] .egg-tile[data-level="6"] { --t: #ececee; --ink: #111; }
 [data-theme="dark"] .egg-tile[data-level="7"] { --ink: #1c1c1c; }
-.egg-verdict { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: color-mix(in srgb, var(--bg) 93%, transparent); }
+.egg-verdict { position: absolute; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: color-mix(in srgb, var(--bg) 93%, transparent); }
 .egg-verdict[hidden] { display: none; }
 .egg-verdict p { margin: 0; color: var(--text); font: 400 23px/1.2 var(--heading-font, Georgia, serif); }
 .egg-verdict button { padding: 8px 16px; border: 1px solid var(--text); background: var(--bg); color: var(--text); font: 500 14px/1.2 var(--body-font); cursor: pointer; }

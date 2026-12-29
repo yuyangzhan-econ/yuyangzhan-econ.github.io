@@ -12,12 +12,26 @@
   const SLIDE_MS = 110;       // keep in step with .egg-tile in easter-egg.css
 
   const b = (text) => `<strong>${text}</strong>`;
+  // Lines come in beats: the first pops in, then after a pause the punchline arrives word by word.
+  // An aside waits a little longer still, as if muttered.
+  const line = (first, punch = '', aside = '') => ({ first, punch, aside });
   const SAID = {
-    2: `Two undergrads make one ${b('RA')}. That is also the budget.`,
-    3: `${b('Predoc')}. Like an RA, but with hope.`,
-    4: `${b('PhD')}. See you in six years.`,
-    5: `${b('Postdoc')}. The job market was thin this year.`,
-    6: `${b('AP')}. The clock starts now.`
+    2: line(`Two undergrads make one ${b('RA')}.`, 'That is also the budget.'),
+    3: line(`${b('Predoc')}.`, 'Like an RA, but with hope.'),
+    4: line(`${b('PhD')}.`, 'See you in six years', '(hopefully).'),
+    5: line(`${b('Postdoc')}.`, 'The job market was thin this year.'),
+    6: line(`${b('AP')}.`, 'The clock starts now.')
+  };
+  const STUCK = line('The referees have some comments.');
+  const TWO_APS = line(`Two ${b('APs')},`, 'one tenure line.');
+  const REJECTED = line('Rejected.', 'We wish you the best elsewhere.');
+  const REJECTED_AGAIN = line('Rejected.', 'Have you considered industry?');
+  const tell = ({ first, punch, aside }, lively) => {
+    if (!lively) return [first, punch, aside].filter(Boolean).join(' ');
+    const words = punch.split(' ').filter(Boolean);
+    const late = words.map((word, i) => `<span class="egg-word" style="--i:${i}">${word}</span>`);
+    if (aside) late.push(`<span class="egg-word" style="--i:${words.length + 9}">${aside}</span>`);
+    return [`<span class="egg-beat">${first}</span>`, ...late].join(' ');
   };
   const HELP = '<span class="egg-help egg-help--mouse">Arrow keys to move.<br>Two of a kind make the next step up.</span><span class="egg-help egg-help--touch">Swipe to move.<br>Two of a kind make the next step up.</span>';
 
@@ -61,6 +75,7 @@
 
     // status: playing → stuck (one Revise & Resubmit) → playing → won | lost
     let status, grid, moves, chances, best, said, settle = null, winTimer = 0, announced = false, rejections = 0;
+    let shownLine = null, told = new Set();
 
     const free = () => grid.flatMap((tile, i) => (tile ? [] : [i]));
     const canMove = () => free().length > 0 || grid.some((tile, i) => {
@@ -95,14 +110,18 @@
       paintNote();
     }
 
-    // One message at a time, first match wins.
+    // One message at a time, first match wins. A line is acted out when it is new, not when it merely comes back.
     function paintNote() {
-      let html = said ? SAID[said] : HELP;
-      if (status === 'won') html = kit.secretLink;
-      else if (status === 'lost') html = `Rejected. ${rejections >= 3 ? 'Have you considered industry?' : 'We wish you the best elsewhere.'}<br>Press the face to reapply.`;
-      else if (status === 'stuck') html = 'The referees have some comments.';
-      else if (grid.filter(tile => tile && tile.level === TOP - 1).length > 1) html = `Two ${b('APs')}, one tenure line.`;
-      if (note.dataset.html !== html) { note.dataset.html = html; note.innerHTML = html; }
+      if (status === 'won') { shownLine = null; note.innerHTML = kit.secretLink; return; }
+      const now = status === 'lost' ? (rejections >= 3 ? REJECTED_AGAIN : REJECTED)
+        : status === 'stuck' ? STUCK
+        : grid.filter(tile => tile && tile.level === TOP - 1).length > 1 ? TWO_APS
+        : SAID[said] || HELP;
+      if (now === shownLine) return;
+      shownLine = now;
+      if (now === HELP) { note.innerHTML = HELP; return; }
+      note.innerHTML = tell(now, !told.has(now)) + (status === 'lost' ? '<br>Press the face to reapply.' : '');
+      told.add(now);
     }
 
     function announceWin() {
@@ -133,7 +152,7 @@
       clearTimeout(settle.timer);
       const { merged } = settle;
       settle = null;
-      merged.forEach(({ gone, i, level }) => { gone.forEach(node => node.remove()); grid[i].node.remove(); addTile(i, level, 'is-merged'); });
+      merged.forEach(({ gone, i, level, first }) => { gone.forEach(node => node.remove()); grid[i].node.remove(); addTile(i, level, first ? 'is-merged is-first' : 'is-merged'); });
     }
 
     function move(direction) {
@@ -163,7 +182,11 @@
       if (!changed) return;
       moves++;
       const top = Math.max(best, ...merged.map(entry => entry.level));
-      if (top > best) { best = top; if (SAID[best]) said = best; }
+      if (top > best) {
+        best = top;
+        if (SAID[best]) said = best;
+        merged.find(entry => entry.level === top).first = true;
+      }
       if (best < TOP) addRandom();
       check();
       paint();
@@ -196,6 +219,7 @@
       grid = Array(SIZE * SIZE).fill(null);
       status = 'playing';
       moves = 0; chances = 1; best = 1; said = 0; announced = false;
+      told = new Set();
       addRandom();
       addRandom();
       best = Math.max(...grid.map(tile => (tile ? tile.level : 0)));
