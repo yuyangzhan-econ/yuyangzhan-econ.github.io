@@ -21,6 +21,8 @@
   {% if page.easter_egg %}<link rel="stylesheet" href="{{ '/assets/css/easter-egg.css' | relative_url }}?v={{ site.time | date: '%s' }}">
   <script src="{{ '/assets/js/egg-tenure.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
   <script src="{{ '/assets/js/easter-egg.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+  {% endif %}{% if page.econ_field %}<link rel="stylesheet" href="{{ '/assets/css/econ-fields.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+  <script src="{{ '/assets/js/econ-fields.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
   {% endif %}</head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
