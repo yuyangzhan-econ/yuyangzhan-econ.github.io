@@ -426,22 +426,25 @@
   const GAMES = { minesweeper: createMinesweeper, ...window.eggGames };
   const made = {};           // each game is built once, then restarted whenever it is drawn again
   let current = '';
-  const lastGame = {
-    get() { try { return localStorage.getItem('egg-last-game') || current; } catch (_) { return current; } },
-    set(name) { try { localStorage.setItem('egg-last-game', name); } catch (_) {} }
+  const FIRST = 'tenure';    // what everyone sees the very first time they open this
+  const SEEN = 'egg-last-game';
+  const firstTime = () => {
+    if (current) return false;
+    try { return !localStorage.getItem(SEEN); } catch (_) { return true; }
   };
 
-  // Any game but the one drawn last.
-  function pickGame() {
-    const others = Object.keys(GAMES).filter(name => name !== lastGame.get());
-    return others[Math.floor(Math.random() * others.length)];
+  // After that first time, every opening is a fair draw. Switch always brings up a different game.
+  function pickGame(switching) {
+    if (firstTime() && GAMES[FIRST]) return FIRST;
+    const names = Object.keys(GAMES).filter(name => !switching || name !== current);
+    return names[Math.floor(Math.random() * names.length)];
   }
 
-  function deal() {
-    const name = pickGame();
+  function deal(switching = false) {
+    const name = pickGame(switching);
     if (game) game.pause();
     current = name;
-    lastGame.set(name);
+    try { localStorage.setItem(SEEN, name); } catch (_) {}
     if (!made[name]) {
       const host = document.createElement('div');
       const kit = {
@@ -470,7 +473,7 @@
     panel = el('<div class="egg-panel" role="region" aria-label="Hidden game" tabindex="-1" inert><button class="egg-back" type="button"><span aria-hidden="true">↑</span> Back</button><button class="egg-switch" type="button" aria-label="Switch to another game"><span aria-hidden="true">↻</span> Switch</button><div class="egg-stage"></div></div>');
     document.body.append(panel);
     panel.querySelector('.egg-back').addEventListener('click', leave);
-    panel.querySelector('.egg-switch').addEventListener('click', () => { deal(); panel.focus({ preventScroll: true }); });
+    panel.querySelector('.egg-switch').addEventListener('click', () => { deal(true); panel.focus({ preventScroll: true }); });
   }
 
   const atBottom = () => window.innerHeight + window.scrollY >= root.scrollHeight - 3;
