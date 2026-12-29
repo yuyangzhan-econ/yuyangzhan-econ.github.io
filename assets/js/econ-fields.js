@@ -81,7 +81,7 @@
     };
     const endowment = () => [clamp(m.x, .03, .97), clamp(1 - m.y, .03, .97)];
     return {
-      A, B, uA, uB, contract, market, source: 'Mas-Colell, Whinston and Green, ch. 15', start: [.24, .36],
+      A, B, uA, uB, contract, market, source: ['Mas-Colell, Whinston and Green, ch. 15'], start: [.24, .36],
       say() {
         const [x, y] = endowment();
         return Math.abs(contract(x) - y) < .012 ? 'You are the endowment, and already efficient. Nobody wants to trade.' : 'You are the endowment. Both of you would trade anywhere in the blue.';
@@ -126,7 +126,7 @@
     };
     const without = fit(sample), you = () => [m.x, 1 - m.y];
     return {
-      sample, fit, source: 'Hansen, Econometrics, ch. 3', start: [.93, .8],
+      sample, fit, source: ['Hansen, Econometrics, ch. 3'], start: [.93, .8],
       say() {
         const [x, y] = you(), now = fit([...sample, [x, y]]), slopes = `Slope ${signed(without.b)} without you, ${signed(now.b)} with you.`;
         if (Math.abs(y - without.a - without.b * x) < .07) return `You are one more observation. You fit right in. ${slopes}`;
@@ -156,7 +156,7 @@
       return (2 / a * Math.exp(-mu * mu / (2 * s)) + b / a * Math.sqrt(2 * Math.PI / a) * Math.exp((b * b / a - mu * mu / s) / 2) * erf(b / Math.sqrt(2 * a))) / (2 * Math.PI * Math.sqrt(s));
     };
     return {
-      read, density, N, source: 'Lee, McCrary, Moreira and Porter (2022)', start: [.46, .4],
+      read, density, N, source: ['Lee, McCrary, Moreira and Porter (2022)', 'American Economic Review'], start: [.46, .4],
       say() {
         const { F } = read(m.x, 1 - m.y);
         return `You are the instrument. F = ${F.toFixed(F < 10 ? 1 : 0)}. ` + (F < 3 ? 'You are OLS with extra steps.' : F < 10 ? 'You are weak.' : F <= 104.7 ? 'Ten used to be enough.' : 'Even Lee et al. are happy.');
@@ -173,81 +173,14 @@
     };
   }
 
-  /* ---------------------------------------------------------------- 4. Regression discontinuity */
-
-  // The window reaches exactly to the pointer. Local polynomial on each side, triangular kernel, robust standard errors.
-  // The lower half of the page is a linear fit; further up the order rises to 2, 3 and 4.
-  function discontinuity() {
-    const CUT = .5, JUMP = .1, random = seeded(176);
-    const mean = r => (r < 0 ? .3 + .16 * Math.exp(6 * r) : .46 + JUMP + .16 * (1 - Math.exp(-6 * r)));
-    const sample = Array.from({ length: 560 }, () => { const r = random() - CUT; return [r, mean(r) + normal(random) * .1]; }), bins = [];
-    for (let i = 0; i < 48; i++) {
-      const inside = sample.filter(d => Math.floor((d[0] + CUT) * 48) === i);
-      if (inside.length) bins.push([0, 1].map(k => inside.reduce((s, d) => s + d[k], 0) / inside.length));
-    }
-    const solve = (M, v) => {
-      const n = M.length, a = M.map((row, i) => [...row, v[i]]);
-      for (let c = 0; c < n; c++) {
-        let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
-        [a[c], a[p]] = [a[p], a[c]];
-        for (let r = 0; r < n; r++) if (r !== c) { const f = a[r][c] / a[c][c]; for (let k = c; k <= n; k++) a[r][k] -= f * a[c][k]; }
-      }
-      return a.map((row, i) => row[n] / row[i]);
-    };
-    const side = (right, h, order, data) => {
-      const K = order + 1, M = Array.from({ length: K }, () => Array(K).fill(0)), v = Array(K).fill(0), used = [];
-      for (const [r, y] of data) {
-        if ((r >= 0) !== right || Math.abs(r) >= h) continue;
-        const w = 1 - Math.abs(r) / h, x = Array.from({ length: K }, (_, k) => (r / h) ** k); used.push([x, w, y]);
-        for (let i = 0; i < K; i++) { v[i] += w * x[i] * y; for (let j = 0; j < K; j++) M[i][j] += w * x[i] * x[j]; }
-      }
-      const c = solve(M, v), e = solve(M, v.map((_, i) => (i ? 0 : 1))), at = x => x.reduce((s, q, k) => s + q * c[k], 0);
-      const variance = used.reduce((s, [x, w, y]) => s + (x.reduce((t, q, k) => t + q * e[k], 0) * w * (y - at(x))) ** 2, 0) * used.length / (used.length - K);
-      return { edge: c[0], variance, at: r => at(c.map((_, k) => (r / h) ** k)) };
-    };
-    const noiseless = Array.from({ length: 1000 }, (_, i) => { const r = (i + .5) / 1000 - CUT; return [r, mean(r)]; }), known = {};
-    const fit = (h, order) => {
-      const key = `${h.toFixed(3)}/${order}`; h = +h.toFixed(3);
-      if (!known[key]) {
-        const l = side(false, h, order, sample), r = side(true, h, order, sample);
-        known[key] = { l, r, jump: r.edge - l.edge, se: Math.sqrt(l.variance + r.variance), bias: side(true, h, order, noiseless).edge - side(false, h, order, noiseless).edge - JUMP };
-      }
-      return known[key];
-    };
-    const read = () => ({ h: clamp(Math.abs(m.x - CUT), .05, .5), order: 1 + (m.y < .5) + (m.y < .3) + (m.y < .14) });
-    let shown = null;
-    return {
-      sample, mean, fit, JUMP, source: 'Imbens and Kalyanaraman (2012)', start: [.67, .72],
-      say() {
-        const { h, order } = read(), f = fit(h, order);
-        return `You are the bandwidth. Jump ${signed(f.jump)} (${f.se.toFixed(2)}), truth ${JUMP.toFixed(2)}. ` + (order > 2 ? `Order ${order}? Gelman and Imbens would like a word.` : f.se > .05 ? 'Too narrow: all noise.' : Math.abs(f.bias) > .035 ? 'Too wide: all bias.' : 'About right.');
-      },
-      draw(dt) {
-        const P = (r, y) => [(r + CUT) * W, H * (1.06 - 1.16 * y)], { h, order } = read(), f = fit(h, order), n = 36, goal = [];
-        for (let i = 0; i <= n; i++) goal.push(f.l.at(-h * (1 - i / n)));
-        for (let i = 0; i <= n; i++) goal.push(f.r.at(h * i / n));
-        shown = shown && dt ? shown.map((v, i) => (Math.abs(goal[i] - v) < 5e-4 ? goal[i] : v + (goal[i] - v) * Math.min(1, dt * 14))) : goal; // glide between orders
-        const [l] = P(-h, 0), [r] = P(h, 0), [c] = P(0, 0);
-        g.fillStyle = C.blue; g.fillRect(l, 0, r - l, H);
-        path([[l, 0], [l, H]], C.key, 1.2); path([[r, 0], [r, H]], C.key, 1.2); path([[c, 0], [c, H]], C.mid, 1.2, [4, 6]);
-        for (const [x, y] of bins) dot(P(x, y), 3, Math.abs(x) < h ? C.mid : C.line);
-        const left = [], right = [];
-        for (let i = 0; i <= n; i++) { left.push(P(-h * (1 - i / n), shown[i])); right.push(P(h * i / n, shown[n + 1 + i])); }
-        path(left, C.key, 2.4); path(right, C.key, 2.4); path([left[n], right[0]], C.red, 3); dot(left[n], 4, C.red); dot(right[0], 4, C.red);
-        label('cutoff', c + 9, H - 14); label('bandwidth', r - 9, 24, C.keyText, 'right'); dot([m.x < CUT ? l : r, clamp(m.y, .01, .99) * H], 5.5, C.bg, C.key);
-        return shown.some((v, i) => v !== goal[i]);
-      }
-    };
-  }
-
-  /* ---------------------------------------------------------------- 5. Solow */
+  /* ---------------------------------------------------------------- 4. Solow */
 
   // Capital lasts one period, a generation: k' = s k^a. The pointer is today's capital and what is saved out of its output.
   function solow() {
     const a = .36, output = k => k ** a;
     const read = (x, y) => { const k = clamp(x, .015, .99), s = clamp(y / output(k), .06, .97); return { k, s, star: s ** (1 / (1 - a)) }; };
     return {
-      a, output, read, source: 'Solow (1956), one period per generation', start: [.14, .62],
+      a, output, read, source: ['Solow (1956)', 'Quarterly Journal of Economics', 'One period is one generation.'], start: [.14, .62],
       say() {
         const q = read(m.x, 1 - m.y);
         return `You are today’s capital stock, saving ${percent(q.s)}. ` + (Math.abs(q.k - q.star) < .02 ? 'You are at k*, and there you stay.' : q.k < q.star ? 'You grow until k*.' : 'You shrink back to k*.');
@@ -263,7 +196,7 @@
     };
   }
 
-  /* ---------------------------------------------------------------- 6. The median voter */
+  /* ---------------------------------------------------------------- 5. The median voter */
 
   // Voters on a line back the nearer candidate. The pointer is one candidate. The other best-responds: right beside you, on the
   // side of the median, where more voters are. At the median the best reply is the same spot, so the two stand on top of each other.
@@ -281,7 +214,7 @@
       return { together: false, you, them, split, mine: them > you ? below(split) : 1 - below(split) };
     };
     return {
-      raw, below, middle, read, source: 'Downs (1957)', start: [.72, .5],
+      raw, below, middle, read, source: ['Downs (1957)', 'Journal of Political Economy'], start: [.72, .5],
       say() {
         const q = read(m.x);
         return q.together ? 'You both stand on the median voter now. 50% each, and nobody wants to move.' : `You are the candidate. You get ${Math.min(49, Math.round(q.mine * 100))}%. The other one stands right next to you, where the voters are.`;
@@ -306,7 +239,7 @@
     };
   }
 
-  /* ---------------------------------------------------------------- 7. A poverty trap */
+  /* ---------------------------------------------------------------- 6. A poverty trap */
 
   // Wealth tomorrow is an S-shaped function of wealth today. Left and right is the wealth you start with; higher lifts the curve.
   function trap() {
@@ -322,7 +255,7 @@
     };
     const read = (x, u) => { const at = steady(u), w = clamp(x, .01, .99), trapped = at.length === 3; return { at, w, u, trapped, out: trapped ? w > at[1] : at[0] > .5 }; };
     return {
-      tomorrow, steady, read, source: 'Balboni et al. (2022)', start: [.36, .5],
+      tomorrow, steady, read, source: ['Balboni et al. (2022)', 'Quarterly Journal of Economics'], start: [.36, .5],
       say() {
         const q = read(m.x, 1 - m.y), close = q.trapped && Math.abs(q.w - q.at[1]) < .07;
         if (!q.trapped) return q.out ? 'You are born here. It no longer matters: the trap is gone.' : 'You are born here. It does not matter: nobody gets out.';
@@ -348,7 +281,6 @@
     { key: 'edgeworth-box', name: 'Edgeworth box', make: edgeworth, icon: '<path d="M4 28C15 25 25 17 28 4"/><path class="k" d="M7 7C8 17 16 24 26 25M7 7C17 8 25 15 26 25"/><circle class="r" cx="7" cy="7" r="1.7"/>' },
     { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' },
     { key: 'weak-instrument', name: 'Weak instrument', make: instrument, icon: '<path d="M3 26H29M12 5V26"/><path class="r" d="M21 5V26"/><path class="k" d="M3 25.5C9 25 10 11 14 11S19 25 29 25.5"/>' },
-    { key: 'regression-discontinuity', name: 'Regression discontinuity', make: discontinuity, icon: '<path stroke-dasharray="2 2.5" d="M16 4V28"/><path class="k" d="M4 25 16 20M16 12 28 7"/><path class="r" d="M16 20V12"/>' },
     { key: 'median-voter', name: 'Median voter', make: median, icon: '<path d="M3 26C9 26 10 8 16 8S23 26 29 26ZM16 4V8"/><path class="k" d="M20 11.5V26"/><path class="r" d="M17.6 8.5V26"/>' },
     { key: 'solow-model', name: 'Solow model', make: solow, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 28C6 14 16 10 29 9"/><path class="r" d="M8.5 28V17.5H14.5V13.3H18.7"/>' },
     { key: 'poverty-trap', name: 'Poverty trap', make: trap, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 26C16 26 15 7 29 7"/><circle class="r" cx="16" cy="16" r="1.8"/>' }
@@ -369,11 +301,11 @@
       for (const [at, alpha] of [[0, 0], [soft / w, .5], [1 - soft / w, .5], [1, 0]]) shade.addColorStop(at, `rgba(0,0,0,${alpha})`);
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = shade; g.fillRect(l, 0, w, top + H); g.globalCompositeOperation = 'source-over';
     }
-    function paint(dt = 0) {
+    function paint() {
       g.clearRect(0, 0, W, top + H);
-      if (!scene) { listener('', ''); return false; }
-      g.save(); g.translate(0, top); g.beginPath(); g.rect(0, 0, W, H); g.clip(); const busy = scene.draw(dt); g.restore();
-      quiet(); listener(scene.say(), scene.source); return busy;
+      if (!scene) { listener('', ['']); return; }
+      g.save(); g.translate(0, top); g.beginPath(); g.rect(0, 0, W, H); g.clip(); scene.draw(); g.restore();
+      quiet(); listener(scene.say(), scene.source);
     }
     function size() {
       const r = Math.min(window.devicePixelRatio || 1, 2); top = header.offsetHeight; W = root.clientWidth; H = Math.max(1, window.innerHeight - top);
@@ -383,8 +315,8 @@
     function step(now) {
       const dt = clamp((now - last) / 1000, .001, .05), ease = 1 - Math.exp(-dt * 11); last = now;
       for (const k of ['x', 'y']) m[k] = Math.abs(goal[k] - m[k]) < 4e-4 ? goal[k] : m[k] + (goal[k] - m[k]) * ease;
-      const busy = paint(dt);
-      frame = busy || m.x !== goal.x || m.y !== goal.y ? requestAnimationFrame(step) : 0;   // nothing runs while the mouse rests
+      paint();
+      frame = m.x !== goal.x || m.y !== goal.y ? requestAnimationFrame(step) : 0;   // nothing runs while the mouse rests
     }
     // Every figure opens in a pose that shows its point, and keeps it until the mouse is back on the page.
     function show(item) {
@@ -469,7 +401,13 @@
     });
     document.addEventListener('pointerdown', event => { if (open && !box.contains(event.target)) fold(); });
     window.addEventListener('scroll', () => fold(), { passive: true }); window.addEventListener('resize', () => fold(), { passive: true });
-    scenery.listen((text, from) => { if (words.textContent !== text) words.textContent = text; if (source.textContent !== from) source.textContent = from; });
+    let cited = null;
+    scenery.listen((text, from) => {
+      if (words.textContent !== text) words.textContent = text;
+      if (cited === from) return;
+      const [who, journal, remark] = cited = from, name = document.createElement('i'); name.textContent = journal || '';
+      source.replaceChildren(who); if (journal) source.append(', ', name); if (remark) source.append('. ', remark);
+    });
 
     let saved = ''; try { saved = localStorage.getItem('econ-background') || ''; } catch (_) {}
     const start = LIST.findIndex(item => item.key === saved);
