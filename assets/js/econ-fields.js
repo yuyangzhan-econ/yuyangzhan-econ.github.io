@@ -340,18 +340,18 @@
     };
   }
 
-  /* ---------------------------------------------------------------- The list, in the order the arrows go through it */
+  /* ---------------------------------------------------------------- The list: the order of the arrows, and of the fan from top to bottom */
 
   const FIRST = 'regression';
   const LIST = [
     { key: 'regression', name: 'Regression', make: outlier, icon: '<path d="M4 23 28 11"/><path class="k" d="M4 21 28 15"/><circle class="d" cx="9" cy="19" r="1.3"/><circle class="d" cx="14" cy="21" r="1.3"/><circle class="d" cx="19" cy="13" r="1.3"/><circle class="r" cx="25" cy="25" r="2"/><path class="r" d="M25 23V15.8"/>' },
+    { key: 'edgeworth-box', name: 'Edgeworth box', make: edgeworth, icon: '<path d="M4 28C15 25 25 17 28 4"/><path class="k" d="M7 7C8 17 16 24 26 25M7 7C17 8 25 15 26 25"/><circle class="r" cx="7" cy="7" r="1.7"/>' },
+    { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' },
     { key: 'weak-instrument', name: 'Weak instrument', make: instrument, icon: '<path d="M3 26H29M12 5V26"/><path class="r" d="M21 5V26"/><path class="k" d="M3 25.5C9 25 10 11 14 11S19 25 29 25.5"/>' },
     { key: 'regression-discontinuity', name: 'Regression discontinuity', make: discontinuity, icon: '<path stroke-dasharray="2 2.5" d="M16 4V28"/><path class="k" d="M4 25 16 20M16 12 28 7"/><path class="r" d="M16 20V12"/>' },
-    { key: 'edgeworth-box', name: 'Edgeworth box', make: edgeworth, icon: '<path d="M4 28C15 25 25 17 28 4"/><path class="k" d="M7 7C8 17 16 24 26 25M7 7C17 8 25 15 26 25"/><circle class="r" cx="7" cy="7" r="1.7"/>' },
     { key: 'median-voter', name: 'Median voter', make: median, icon: '<path d="M3 26C9 26 10 8 16 8S23 26 29 26ZM16 4V8"/><path class="k" d="M20 11.5V26"/><path class="r" d="M17.6 8.5V26"/>' },
     { key: 'solow-model', name: 'Solow model', make: solow, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 28C6 14 16 10 29 9"/><path class="r" d="M8.5 28V17.5H14.5V13.3H18.7"/>' },
-    { key: 'poverty-trap', name: 'Poverty trap', make: trap, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 26C16 26 15 7 29 7"/><circle class="r" cx="16" cy="16" r="1.8"/>' },
-    { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' }
+    { key: 'poverty-trap', name: 'Poverty trap', make: trap, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 26C16 26 15 7 29 7"/><circle class="r" cx="16" cy="16" r="1.8"/>' }
   ];
 
   /* ---------------------------------------------------------------- Stage */
@@ -438,12 +438,13 @@
       if (keep) { try { localStorage.setItem('econ-background', LIST[chosen].key); } catch (_) {} }
     }
     // Cards stand along a gentle arc, like files fanning out of the Dock: upwards if there is room, otherwise downwards.
+    // Either way the list reads from top to bottom.
     function unfold() {
       const b = box.getBoundingClientRect(), GAP = 42, RADIUS = 1050, up = b.top - document.querySelector('.site-header').offsetHeight > GAP * LIST.length + 14;
       items.forEach((button, i) => {
-        const turn = (i * GAP + 38) / RADIUS, x = RADIUS * (1 - Math.cos(turn)), y = RADIUS * Math.sin(turn) * (up ? -1 : 1);
+        const place = up ? LIST.length - 1 - i : i, turn = (place * GAP + 38) / RADIUS, x = RADIUS * (1 - Math.cos(turn)), y = RADIUS * Math.sin(turn) * (up ? -1 : 1);
         button.style.setProperty('--to', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${((up ? 1 : -1) * turn * 180 / Math.PI).toFixed(2)}deg)`);
-        button.style.setProperty('--wait', `${i * 14}ms`);
+        button.style.setProperty('--wait', `${place * 14}ms`);
       });
       clearTimeout(closing); open = true; clearTimeout(ready); ready = setTimeout(() => fan.classList.add('is-ready'), reducedMotion.matches ? 0 : 340); fan.hidden = false; void fan.offsetWidth; fan.classList.add('is-open'); profile.classList.add('is-choosing'); title.setAttribute('aria-expanded', 'true');
     }
@@ -462,8 +463,7 @@
     fan.addEventListener('pointerleave', () => { clearTimeout(leaving); leaving = setTimeout(() => { if (open) present(chosen); }, 180); });
     panel.addEventListener('keydown', event => {
       if (!open) return;
-      const at = items.indexOf(document.activeElement), up = fan.querySelector('.econ-card').style.getPropertyValue('--to').includes(', -') ? 1 : -1;
-      const to = { ArrowUp: at + up, ArrowDown: at < 0 ? 0 : at - up, Home: 0, End: LIST.length - 1 }[event.key];
+      const at = items.indexOf(document.activeElement), to = { ArrowUp: at < 0 ? LIST.length - 1 : at - 1, ArrowDown: at + 1, Home: 0, End: LIST.length - 1 }[event.key];
       if (event.key === 'Escape') { event.preventDefault(); fold(true); } else if (event.key === 'Tab') fold();
       else if (to !== undefined) { event.preventDefault(); items[(to + LIST.length) % LIST.length].focus({ preventScroll: true }); }
     });
