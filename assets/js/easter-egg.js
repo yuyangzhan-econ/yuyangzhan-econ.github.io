@@ -433,10 +433,15 @@
     try { return !localStorage.getItem(SEEN); } catch (_) { return true; }
   };
 
-  // After that first time, every opening is a fair draw. Switch always brings up a different game.
+  // The last two openings, oldest first. Games reached with Switch do not count.
+  const opened = () => { try { return (localStorage.getItem(SEEN) || '').split(',').filter(name => GAMES[name]); } catch (_) { return []; } };
+
+  // After that first time, every opening is a fair draw, except that no game comes up three times running.
+  // Switch always brings up a different game.
   function pickGame(switching) {
     if (firstTime() && GAMES[FIRST]) return FIRST;
-    const names = Object.keys(GAMES).filter(name => !switching || name !== current);
+    const [before, last] = opened(), tired = before === last ? last : '';
+    const names = Object.keys(GAMES).filter(name => name !== (switching ? current : tired));
     return names[Math.floor(Math.random() * names.length)];
   }
 
@@ -444,7 +449,7 @@
     const name = pickGame(switching);
     if (game) game.pause();
     current = name;
-    try { localStorage.setItem(SEEN, name); } catch (_) {}
+    if (!switching) { try { localStorage.setItem(SEEN, [...opened(), name].slice(-2).join(',')); } catch (_) {} }
     if (!made[name]) {
       const host = document.createElement('div');
       const kit = {
