@@ -166,18 +166,19 @@
     // One message at a time, first match wins: won, lost, flags all used, too many flags, clock at its limit, help.
     // On a lost board, `peek` is the cell being pointed at: every mine has a name to read.
     function paintNote(peek = -1) {
+      const name = (i) => `<strong>${names[i]}</strong>`;
       let text = '';
       if (status === 'lost') {
-        let first = `You hit ${names[hits[0]]}${hits.length > 1 ? `, plus ${hits.length - 1} more` : ''}.`;
-        if (peek >= 0 && hits.includes(peek)) first = `You hit ${names[peek]}.`;
-        else if (peek >= 0 && mine[peek]) first = `${flag[peek] ? 'You caught' : 'This one was'} ${names[peek]}.`;
+        let first = `You hit ${name(hits[0])}${hits.length > 1 ? `, plus ${hits.length - 1} more` : ''}.`;
+        if (peek >= 0 && hits.includes(peek)) first = `You hit ${name(peek)}.`;
+        else if (peek >= 0 && mine[peek]) first = `${flag[peek] ? 'You caught' : 'This one was'} ${name(peek)}.`;
         else if (peek >= 0 && flag[peek]) first = 'False positive. No mine here.';
         text = `${first}\n${losses.count >= 5 ? 'You should retake econometrics… or Minesweeper.' : 'Press the face to try again.'}`;
       } else if (status === 'playing' && flagCount === MINES) text = `${MINES} flags placed. At least one is spurious.`;
       else if (status === 'playing' && flagCount > MINES) text = `${flagCount} flags for ${MINES} mines. You are overfitting.`;
       else if (status === 'playing' && seconds >= MAX_SECONDS) text = 'Still under review.';
       if (status === 'won') note.innerHTML = SECRET_LINK;
-      else if (text) { if (note.textContent !== text) note.textContent = text; }
+      else if (text) { if (note.innerHTML !== text) note.innerHTML = text; }
       else if (!note.querySelector('.egg-help')) {
         note.innerHTML = '<span class="egg-help egg-help--mouse">Click to open, right-click to flag.<br>Double-click a number to open around it.</span><span class="egg-help egg-help--touch">Tap to open, hold to flag.<br>Double-tap a number to open around it.</span>';
       }
