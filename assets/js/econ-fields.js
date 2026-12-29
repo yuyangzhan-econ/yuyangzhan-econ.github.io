@@ -80,12 +80,12 @@
       }
       return points;
     };
-    const endowment = () => [clamp(m.x, .03, .97), clamp(1 - m.y, .03, .97)];
+    const endowment = () => { const x = clamp(m.x, .03, .97), y = clamp(1 - m.y, .03, .97), c = contract(x); return [x, Math.abs(c - y) < .012 ? c : y]; };   // it settles on the contract curve when close
     return {
       A, B, uA, uB, contract, market, source: ['Mas-Colell, Whinston and Green, ch. 15'], start: [.24, .36],
       say() {
         const [x, y] = endowment();
-        return Math.abs(contract(x) - y) < .012 ? 'You are the endowment, and already efficient. Nobody wants to trade.' : 'You are the endowment. Both of you would trade anywhere in the blue.';
+        return contract(x) === y ? 'You are the endowment, and already efficient. No trade makes both people better off.' : 'You are the endowment. Anywhere in the blue, both people are better off.';
       },
       draw() {
         for (let i = 1; i < 13; i++) { path(curve(i / 13, 'A'), C.line); path(curve(i / 13, 'B'), C.line); }
@@ -110,8 +110,8 @@
   /* ---------------------------------------------------------------- 2. One outlier in a regression */
 
   // Least squares on 40 simulated points plus the pointer. The band is a 95% interval for the line, with HC1 standard errors.
-  // Outlier and influence are kept apart, as in the textbooks: an outlier is far from the line the others draw (studentized
-  // residual above 3), an influential point changes the slope a lot (DFBETAS above 2 over the root of n).
+  // As in Hansen, 3.21: an observation is influential, "sometimes called an outlier", if leaving it out changes the estimate
+  // substantially. He gives no threshold; here it is a tenth of the slope.
   function outlier() {
     const random = seeded(21);
     const sample = Array.from({ length: 40 }, () => { const x = .1 + .8 * random(); return [x, .3 + .38 * x + normal(random) * (.045 + .09 * x)]; });
@@ -125,20 +125,14 @@
         for (const [x, y] of data) v += ((1 / n + (at - mx) * (x - mx) / xx) * (y - a - b * x)) ** 2;
         return Math.sqrt(v * n / (n - 2));
       };
-      return { a, b, se, mx, xx, s: Math.sqrt(data.reduce((t, [x, y]) => t + (y - a - b * x) ** 2, 0) / (n - 2)) };
+      return { a, b, se };
     };
     const without = fit(sample), you = () => [m.x, 1 - m.y];
-    const judge = (x, y) => {
-      const n = sample.length + 1, now = fit([...sample, [x, y]]);
-      return { now, off: Math.abs(y - without.a - without.b * x) / (without.s * Math.sqrt(1 + 1 / (n - 1) + (x - without.mx) ** 2 / without.xx)), pull: Math.abs(now.b - without.b) / (without.s / Math.sqrt(now.xx)), cut: 2 / Math.sqrt(n) };
-    };
     return {
-      sample, fit, judge, source: ['Simulated data. See Hansen, Econometrics, ch. 3'], start: [.93, .8],
+      sample, fit, source: ['Hansen, Econometrics, ch. 3'], start: [.93, .8],
       say() {
-        const { now, off, pull, cut } = judge(...you()), slopes = `Slope ${signed(without.b)} without you, ${signed(now.b)} with you.`;
-        if (off <= 2) return `You are one more observation. You fit right in. ${slopes}`;
-        if (off <= 3) return `You look unusual, but one point in twenty does. ${slopes}`;
-        return `You are an outlier, ${off.toFixed(1)} standard errors off the line, ${pull > cut ? 'and an influential one' : 'but with too little leverage to matter'}. ${slopes}`;
+        const now = fit([...sample, you()]), influential = Math.abs(now.b - without.b) >= .1 * Math.abs(without.b);
+        return `You are ${influential ? 'the outlier' : 'one more observation'}. Slope ${signed(without.b)} without you, ${signed(now.b)} with you.`;
       },
       draw() {
         const P = (x, y) => [x * W, (1 - y) * H], [x, y] = you(), now = fit([...sample, [x, y]]), line = at => now.a + now.b * at, up = [], down = [];
@@ -167,7 +161,7 @@
       read, density, N, source: ['Lee, McCrary, Moreira and Porter (2022)', 'American Economic Review'], start: [.46, .4],
       say() {
         const { F } = read(m.x, 1 - m.y);
-        return `You are the instrument. F = ${F.toFixed(F < 10 ? 1 : 0)}. ` + (F < 3 ? 'You are OLS with extra steps.' : F < 10 ? 'You are weak.' : F <= 104.7 ? 'Ten used to be enough.' : 'Even Lee et al. are happy.');
+        return `You are the instrument. F = ${F.toFixed(F < 10 ? 1 : 0)}. ` + (F < 1.5 ? 'You are OLS with extra steps.' : F < 10 ? 'You are weak.' : F <= 104.7 ? 'Ten used to be enough.' : 'Even Lee et al. are happy.');
       },
       draw() {
         const q = read(m.x, 1 - m.y), X = r => (r - LO) / (HI - LO) * W, base = H * .93, k = H * .8 / 4.35, points = [];
@@ -183,15 +177,15 @@
 
   /* ---------------------------------------------------------------- 4. Solow */
 
-  // Capital lasts one period, a generation: k' = s k^a. The pointer is today's capital and what is saved out of its output.
+  // Capital lasts one period: k' = s k^a. The pointer is today's capital and what is saved out of its output.
   function solow() {
     const a = .36, output = k => k ** a;
     const read = (x, y) => { const k = clamp(x, .015, .99), s = clamp(y / output(k), .06, .97); return { k, s, star: s ** (1 / (1 - a)) }; };
     return {
-      a, output, read, source: ['Solow (1956)', 'Quarterly Journal of Economics', 'One period is one generation.'], start: [.14, .62],
+      a, output, read, source: ['Solow (1956)', 'Quarterly Journal of Economics', 'Capital lasts one period.'], start: [.14, .62],
       say() {
         const q = read(m.x, 1 - m.y);
-        return `You are today’s capital stock, saving ${percent(q.s)}. ` + (Math.abs(q.k - q.star) < .02 ? 'You are at k*, and there you stay.' : q.k < q.star ? 'You grow until k*.' : 'You shrink back to k*.');
+        return `You are today’s economy, saving ${percent(q.s)}. ` + (Math.abs(q.k - q.star) < .02 ? 'You are at k*, and there you stay.' : q.k < q.star ? 'You grow until k*.' : 'You shrink back to k*.');
       },
       draw() {
         const P = (k, v) => [k * W, (1 - v) * H], q = read(m.x, 1 - m.y), next = k => q.s * output(k), all = [], saved = [], steps = [P(q.k, 0), P(q.k, next(q.k))];
@@ -206,10 +200,10 @@
 
   /* ---------------------------------------------------------------- 5. The median voter */
 
-  // Voters on a line back the nearer candidate. The pointer is one candidate. The other best-responds: right beside you, on the
+  // Everyone votes, for the nearer candidate. One peak, but skewed, so the median is not the peak. The pointer is one candidate. The other best-responds: right beside you, on the
   // side of the median, where more voters are. At the median the best reply is the same spot, so the two stand on top of each other.
   function median() {
-    const N = 2000, raw = x => .62 / .13 * Math.exp(-((x - .4) ** 2) / (2 * .13 ** 2)) + .38 / .11 * Math.exp(-((x - .7) ** 2) / (2 * .11 ** 2)), sum = [0];
+    const N = 2000, raw = x => Math.exp(-((x - .4) ** 2) / (2 * (x < .4 ? .13 : .22) ** 2)), sum = [0];
     let peak = 0;
     for (let i = 1; i <= N; i++) { sum.push(sum[i - 1] + raw((i - .5) / N)); peak = Math.max(peak, raw(i / N)); }
     const below = x => { const t = clamp(x, 0, 1) * N, i = Math.min(N - 1, Math.floor(t)); return (sum[i] + (sum[i + 1] - sum[i]) * (t - i)) / sum[N]; };
@@ -222,10 +216,10 @@
       return { together: false, you, them, split, mine: them > you ? below(split) : 1 - below(split) };
     };
     return {
-      raw, below, middle, read, source: ['Downs (1957)', 'Journal of Political Economy'], start: [.72, .5],
+      raw, below, middle, read, source: ['Downs (1957)', 'Journal of Political Economy'], start: [.64, .5],
       say() {
         const q = read(m.x);
-        return q.together ? 'You both stand on the median voter now. 50% each, and nobody wants to move.' : `You are the candidate. You get ${Math.min(49, Math.round(q.mine * 100))}%. The other one stands right next to you, where the voters are.`;
+        return q.together ? 'You both stand on the median voter now. 50% each, and nobody wants to move.' : `You are a candidate. You get ${Math.min(49, Math.round(q.mine * 100))}%. The other one stands right next to you, on the side with more voters.`;
       },
       draw() {
         const q = read(m.x), base = H * .92, P = x => [x * W, base - raw(x) / peak * H * .72], left = [], right = [], line = [];
@@ -263,11 +257,11 @@
     };
     const read = (x, u) => { const at = steady(u), w = clamp(x, .01, .99), trapped = at.length === 3; return { at, w, u, trapped, out: trapped ? w > at[1] : at[0] > .5 }; };
     return {
-      tomorrow, steady, read, source: ['Stylized curve, after Balboni et al. (2022)', 'Quarterly Journal of Economics'], start: [.36, .5],
+      tomorrow, steady, read, source: ['Balboni et al. (2022)', 'Quarterly Journal of Economics'], start: [.36, .5],
       say() {
-        const q = read(m.x, 1 - m.y), close = q.trapped && Math.abs(q.w - q.at[1]) < .07;
+        const q = read(m.x, 1 - m.y), close = q.trapped && Math.abs(q.w - q.at[1]) < .07 && q.w > q.at[0];
         if (!q.trapped) return q.out ? 'You are born here. It no longer matters: the trap is gone.' : 'You are born here. It does not matter: nobody gets out.';
-        return 'You are born here. ' + (q.out ? (close ? 'Just over the threshold, so you climb out.' : 'Over the threshold, so you climb out.') : close ? 'So close. You slide back anyway.' : 'Below the threshold, so here you stay.');
+return 'You are born here. ' + (q.out ? (close ? 'Just over the threshold, so you escape poverty.' : 'Over the threshold, so you escape poverty.') : close ? 'So close. You slide back anyway.' : 'Below the threshold, so you end up poor.');
       },
       draw() {
         const P = (w, v) => [w * W, (1 - v) * H], q = read(m.x, 1 - m.y), next = w => tomorrow(w, q.u), curve = [], steps = [P(q.w, 0), P(q.w, next(q.w))];
