@@ -1,4 +1,4 @@
-/* Background drawings on the home page and the switch for them, desktop only. See assets/js/econ-fields.js. */
+/* Background drawings on the home page and the switch for them. See assets/js/econ-fields.js. */
 .has-econ-field { background: var(--bg); }
 .has-econ-field body { background: transparent; }   /* the drawing lies between the two */
 .econ-field { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; opacity: .74; transition: opacity .13s ease; }
@@ -10,8 +10,9 @@
 .profile.is-choosing > :not(.econ-panel), .profile.is-choosing .econ-note { opacity: .13; }
 .econ-panel { position: sticky; z-index: 5; top: calc(var(--nav-height) + 30px); margin-top: 34px; width: 200px; font: 400 14px/1.35 var(--body-font); }
 .econ-switch { position: relative; z-index: 1; display: grid; grid-template-columns: 22px 1fr 22px; align-items: center; margin-inline: -5px; }
-.econ-switch button { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
-.econ-switch button:hover, .econ-switch button:focus-visible { color: var(--link); }
+.econ-switch button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.econ-switch button:focus-visible, .econ-name[aria-expanded="true"] { color: var(--link); }
+@media (hover: hover) { .econ-switch button:hover, .econ-card:hover { color: var(--link); } .econ-card:hover svg { border-color: var(--link); } }
 .econ-step { display: grid; place-items: center; height: 30px; padding: 0; }
 .econ-step svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .econ-name { height: 30px; padding: 0; white-space: nowrap; letter-spacing: -.012em; }
@@ -35,10 +36,24 @@
 .econ-card .d { fill: #b5b5b5; stroke: none; }
 .econ-card span { padding: 3px 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--rule); }
 .econ-card[aria-checked="true"] span { color: var(--text); }
-.econ-card:hover svg, .econ-card:focus-visible svg, .econ-card[aria-checked="true"] svg { border-color: var(--link); }
+.econ-card:focus-visible svg, .econ-card[aria-checked="true"] svg { border-color: var(--link); }
 .econ-card:focus-visible { outline: 0; }
 .econ-card:focus-visible span { box-shadow: 0 0 0 1.5px var(--link); }
 
-@media (max-width: 700px), (hover: none), (forced-colors: active), print {
+/* Fingers need more room than a mouse. The arrows still line up with the edges of the photo. */
+@media (pointer: coarse) {
+  .econ-switch { grid-template-columns: 40px 1fr 40px; margin-inline: -13px; }
+  .econ-step, .econ-name { height: 40px; }
+  .econ-fan { left: 13px; }
+}
+/* One column: the switch follows the profile, and its note may use the full width. */
+@media (max-width: 700px) {
+  .econ-panel { position: relative; top: auto; width: auto; margin-top: 22px; }
+  .econ-switch { width: 210px; }
+  .econ-note { max-width: 420px; margin-top: 4px; }
+}
+@media (max-width: 700px) and (pointer: coarse) { .econ-switch { width: 226px; } }
+
+@media (forced-colors: active), print {
   .econ-field, .econ-panel { display: none; }
 }

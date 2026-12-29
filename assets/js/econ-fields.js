@@ -1,10 +1,10 @@
-/* Quiet backgrounds taken from economics, desktop only. One figure each: a few lines, computed from the model,
-   and the pointer is one thing in the theory. Nothing moves unless the mouse does. A small switch under the profile
+/* Quiet backgrounds taken from economics. One figure each: a few lines, computed from the model, and the pointer,
+   a mouse or a finger, is one thing in the theory. Nothing moves unless it does. A small switch under the profile
    steps through them; its name opens a fan with all of them. The choice is remembered on this computer. */
 (() => {
   'use strict';
   const root = document.documentElement;
-  const desktop = window.matchMedia('(min-width: 701px) and (hover: hover) and (pointer: fine)');
+  const touchscreen = window.matchMedia('(pointer: coarse)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let g = null, W = 0, H = 0, C = {};
@@ -53,7 +53,8 @@
   }
   function label(text, x, y, colour = C.text, align = 'left') {
     g.font = 'italic 15px Georgia, "Times New Roman", serif';
-    g.textAlign = align; g.fillStyle = colour; g.fillText(text, x, y);
+    g.globalAlpha = W < 700 ? .6 : 1;                                     // on a phone they lie among the lines of text
+    g.textAlign = align; g.fillStyle = colour; g.fillText(text, x, y); g.globalAlpha = 1;
   }
 
   /* ---------------------------------------------------------------- 1. Edgeworth box */
@@ -308,7 +309,11 @@
       quiet(); listener(scene.say(), scene.source);
     }
     function size() {
-      const r = Math.min(window.devicePixelRatio || 1, 2); top = header.offsetHeight; W = root.clientWidth; H = Math.max(1, window.innerHeight - top);
+      const r = Math.min(window.devicePixelRatio || 1, 2), w = root.clientWidth, h = Math.max(1, window.innerHeight - header.offsetHeight);
+      // Phones show and hide their address bar while scrolling. The figure must not jump each time.
+      const tall = touchscreen.matches && w === W ? Math.max(H, h) : h;
+      if (w === W && tall === H && top === header.offsetHeight && canvas.width === Math.round(w * r)) return;
+      top = header.offsetHeight; W = w; H = tall;
       canvas.width = Math.round(W * r); canvas.height = Math.round((top + H) * r); canvas.style.width = `${W}px`; canvas.style.height = `${top + H}px`;
       g.setTransform(r, 0, 0, r, 0, 0); paint();
     }
@@ -328,13 +333,19 @@
       clearTimeout(fade);
       if (reducedMotion.matches || !scene) swap(); else { canvas.classList.add('is-changing'); fade = setTimeout(swap, 130); }
     }
-    window.addEventListener('pointermove', event => {
-      if (!scene || fade || event.pointerType === 'touch' || reducedMotion.matches || root.classList.contains('egg-lock')) return;
-      const moved = seen && (event.clientX !== seen[0] || event.clientY !== seen[1]); seen = [event.clientX, event.clientY];
-      if (!moved || (event.target.closest && event.target.closest('.econ-panel'))) return;   // browsers also report a mouse that has not moved
-      goal.x = clamp(event.clientX / W, 0, 1); goal.y = clamp((event.clientY - top) / H, 0, 1);
+    const asleep = target => !scene || fade || reducedMotion.matches || root.classList.contains('egg-lock') || (target.closest && target.closest('.econ-switch'));
+    function follow(x, y) {
+      goal.x = clamp(x / W, 0, 1); goal.y = clamp((y - top) / H, 0, 1);
       if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
+    }
+    window.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      const moved = seen && (event.clientX !== seen[0] || event.clientY !== seen[1]); seen = [event.clientX, event.clientY];
+      if (moved && !asleep(event.target)) follow(event.clientX, event.clientY);              // browsers also report a mouse that has not moved
     }, { passive: true });
+    // A tap, or a finger that scrolls the page, does what the mouse does.
+    const finger = event => { if (event.touches.length === 1 && !asleep(event.target)) follow(event.touches[0].clientX, event.touches[0].clientY); };
+    window.addEventListener('touchstart', finger, { passive: true }); window.addEventListener('touchmove', finger, { passive: true });
     window.addEventListener('resize', size, { passive: true });
     new MutationObserver(() => { colours(); paint(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     colours(); size();
@@ -361,7 +372,7 @@
       button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${item.icon}</svg><span>${item.name}</span>`;
       fan.append(button); return button;
     });
-    const profile = panel.parentNode; let chosen = 0, showing = -1, open = false, closing = 0, ready = 0, leaving = 0;
+    const profile = panel.parentNode; let chosen = 0, showing = -1, open = false, closing = 0, ready = 0, leaving = 0, from = 0;
 
     const present = i => { if (i !== showing) { showing = i; scenery.show(LIST[i]); } };
     function choose(i, keep = true) {
@@ -369,16 +380,17 @@
       items.forEach((button, k) => button.setAttribute('aria-checked', String(k === chosen)));
       if (keep) { try { localStorage.setItem('econ-background', LIST[chosen].key); } catch (_) {} }
     }
-    // Cards stand along a gentle arc, like files fanning out of the Dock: upwards if there is room, otherwise downwards.
+    // Cards stand along a gentle arc, like files fanning out of the Dock: upwards if there is room, otherwise wherever there is more.
     // Either way the list reads from top to bottom.
     function unfold() {
-      const b = box.getBoundingClientRect(), GAP = 42, RADIUS = 1050, up = b.top - document.querySelector('.site-header').offsetHeight > GAP * LIST.length + 14;
+      const b = box.getBoundingClientRect(), RADIUS = 1050, above = b.top - document.querySelector('.site-header').offsetHeight, below = window.innerHeight - b.bottom;
+      const up = above > 42 * LIST.length + 14 || above > below, GAP = clamp(((up ? above : below) - 26) / LIST.length, 24, 42);     // closer together on a small screen
       items.forEach((button, i) => {
         const place = up ? LIST.length - 1 - i : i, turn = (place * GAP + 38) / RADIUS, x = RADIUS * (1 - Math.cos(turn)), y = RADIUS * Math.sin(turn) * (up ? -1 : 1);
         button.style.setProperty('--to', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${((up ? 1 : -1) * turn * 180 / Math.PI).toFixed(2)}deg)`);
         button.style.setProperty('--wait', `${place * 14}ms`);
       });
-      clearTimeout(closing); open = true; clearTimeout(ready); ready = setTimeout(() => fan.classList.add('is-ready'), reducedMotion.matches ? 0 : 340); fan.hidden = false; void fan.offsetWidth; fan.classList.add('is-open'); profile.classList.add('is-choosing'); title.setAttribute('aria-expanded', 'true');
+      clearTimeout(closing); open = true; from = window.scrollY; clearTimeout(ready); ready = setTimeout(() => fan.classList.add('is-ready'), reducedMotion.matches ? 0 : 340); fan.hidden = false; void fan.offsetWidth; fan.classList.add('is-open'); profile.classList.add('is-choosing'); title.setAttribute('aria-expanded', 'true');
     }
     function fold(focus) {
       if (!open) return;
@@ -400,12 +412,12 @@
       else if (to !== undefined) { event.preventDefault(); items[(to + LIST.length) % LIST.length].focus({ preventScroll: true }); }
     });
     document.addEventListener('pointerdown', event => { if (open && !box.contains(event.target)) fold(); });
-    window.addEventListener('scroll', () => fold(), { passive: true }); window.addEventListener('resize', () => fold(), { passive: true });
+    window.addEventListener('scroll', () => { if (Math.abs(window.scrollY - from) > 20) fold(); }, { passive: true }); window.addEventListener('resize', () => { if (!touchscreen.matches) fold(); }, { passive: true });
     let cited = null;
-    scenery.listen((text, from) => {
+    scenery.listen((text, origin) => {
       if (words.textContent !== text) words.textContent = text;
-      if (cited === from) return;
-      const [who, journal, remark] = cited = from, name = document.createElement('i'); name.textContent = journal || '';
+      if (cited === origin) return;
+      const [who, journal, remark] = cited = origin, name = document.createElement('i'); name.textContent = journal || '';
       source.replaceChildren(who); if (journal) source.append(', ', name); if (remark) source.append('. ', remark);
     });
 
@@ -414,12 +426,8 @@
     choose(start < 0 ? LIST.findIndex(item => item.key === FIRST) : start, false);
   }
 
-  let begun = false;
-  const begin = () => {
-    if (begun || !desktop.matches) return;
-    begun = true;
-    try { controls(stage()); } catch (error) { document.querySelectorAll('.econ-field, .econ-panel').forEach(node => node.remove()); console.warn('Background unavailable:', error); }
-  };
-  begin();
-  desktop.addEventListener('change', begin);
+  try { controls(stage()); } catch (error) {
+    document.querySelectorAll('.econ-field, .econ-panel').forEach(node => node.remove()); root.classList.remove('has-econ-field');
+    console.warn('Background unavailable:', error);
+  }
 })();
