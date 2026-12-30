@@ -277,11 +277,11 @@ return 'You are born here. ' + (q.out ? (close ? 'Just over the threshold, so yo
 
   /* ---------------------------------------------------------------- The list: the order of the arrows, and of the fan from top to bottom */
 
-  const FIRST = 'regression';
+  const FIRST = 'none';                    // what a new visitor sees
   const LIST = [
+    { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' },
     { key: 'regression', name: 'Regression', make: outlier, icon: '<path d="M4 23 28 11"/><path class="k" d="M4 21 28 15"/><circle class="d" cx="9" cy="19" r="1.3"/><circle class="d" cx="14" cy="21" r="1.3"/><circle class="d" cx="19" cy="13" r="1.3"/><circle class="r" cx="25" cy="25" r="2"/><path class="r" d="M25 23V15.8"/>' },
     { key: 'edgeworth-box', name: 'Edgeworth box', make: edgeworth, icon: '<path d="M4 28C15 25 25 17 28 4"/><path class="k" d="M7 7C8 17 16 24 26 25M7 7C17 8 25 15 26 25"/><circle class="r" cx="7" cy="7" r="1.7"/>' },
-    { key: 'none', name: 'No background', make: null, icon: '<path d="M7 25 25 7"/>' },
     { key: 'weak-instrument', name: 'Weak instrument', make: instrument, icon: '<path d="M3 26H29M12 5V26"/><path class="r" d="M21 5V26"/><path class="k" d="M3 25.5C9 25 10 11 14 11S19 25 29 25.5"/>' },
     { key: 'median-voter', name: 'Median voter', make: median, icon: '<path d="M3 26C9 26 10 8 16 8S23 26 29 26ZM16 4V8"/><path class="k" d="M20 11.5V26"/><path class="r" d="M17.6 8.5V26"/>' },
     { key: 'solow-model', name: 'Solow model', make: solow, icon: '<path d="M4 28 28 4"/><path class="k" d="M4 28C6 14 16 10 29 9"/><path class="r" d="M8.5 28V17.5H14.5V13.3H18.7"/>' },
