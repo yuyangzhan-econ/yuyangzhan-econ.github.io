@@ -4,9 +4,11 @@ User-agent: Yandex
 User-agent: DuckDuckBot
 User-agent: Applebot
 Disallow: /assets/walk/
+Disallow: /assets/blog/
 
 User-agent: *
 Disallow: /blog/
 Disallow: /assets/walk/
+Disallow: /assets/blog/
 
 Sitemap: https://yuyangzhan-econ.github.io/sitemap.xml
