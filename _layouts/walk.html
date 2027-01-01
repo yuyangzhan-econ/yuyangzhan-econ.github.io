@@ -14,6 +14,8 @@
 <meta property="og:title" content="{{ page.title }} · {{ site.name }}">
 <meta property="og:description" content="{{ page.description | escape }}">
 <link rel="icon" href="{{ '/images/favicon.svg' | relative_url }}" type="image/svg+xml">
+<script>if (!/Macintosh/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) { const l = document.createElement("link"); l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = ""; l.href = "{{ '/assets/blog/f/song.woff2' | relative_url }}"; document.head.append(l); }</script>
+<link rel="stylesheet" href="{{ '/assets/blog/font.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 <link rel="stylesheet" href="{{ '/assets/walk/walk.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js">

@@ -88,9 +88,11 @@ main { min-width: 0; outline: 0; }
 .bio-copy .current-note { font-size: inherit; }
 
 /* Chinese names use a lighter Song-style serif independently from the Latin font. */
+/* "Name Song" is cut from Noto Serif SC (SIL Open Font License) for phones and computers without Songti. */
+@font-face { font-family: "Name Song"; src: url("../fonts/name.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 .bio-copy [lang="zh-Hans"],
 .profile-name [lang="zh-Hans"] {
-  font-family: "Songti SC", STSong, "Songti TC", SimSun, serif;
+  font-family: "Songti SC", STSong, "Songti TC", "Name Song", SimSun, serif;
   font-weight: 400;
   letter-spacing: 0;
 }
