@@ -13,9 +13,8 @@
   <meta property="og:image" content="{{ '/images/yuyang-zhan.jpg' | absolute_url }}">
   <meta name="theme-color" content="#ffffff" id="theme-color">
   <link rel="icon" href="{{ '/images/favicon.svg' | relative_url }}" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans:wght@400&display=swap" rel="stylesheet">
+  {% if page.url == '/' %}<link rel="preload" href="{{ '/assets/fonts/noto-sans.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>{% endif %}
+  <script>if (!/Mac OS X/.test(navigator.userAgent)) ["400", "500"].forEach(w => { const l = document.createElement("link"); l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = ""; l.href = "{{ '/assets/fonts/site-sans-' | relative_url }}" + w + ".woff2"; document.head.append(l); });</script>
   <link rel="stylesheet" href="{{ '/assets/css/academic.css' | relative_url }}?v={{ site.time | date: '%s' }}">
   <script src="{{ '/assets/js/academic.js' | relative_url }}" defer></script>
   {% if page.easter_egg %}<link rel="stylesheet" href="{{ '/assets/css/easter-egg.css' | relative_url }}?v={{ site.time | date: '%s' }}">
