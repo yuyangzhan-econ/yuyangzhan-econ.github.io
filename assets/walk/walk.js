@@ -527,7 +527,7 @@ addEventListener('keydown', e => { if (e.altKey || e.ctrlKey || e.metaKey) retur
   if (!moves) return; e.preventDefault(); if (dive) return;
   if (menu) { if (step && canSlide(step)) slide(step * (e.key.startsWith('Arrow') ? 90 : posts.clientHeight * .7)); else if (far !== undefined && atList()) slide(far ? 1e6 : -1e6); return; }
   if (step) { eager = Math.min(5, eager + .6); push(step, true, !e.repeat); } else if (far === 0 && floor) return; else if (calm) { now = aim = far; requestAnimationFrame(frame); } else if (!cut && Math.abs(far - now) > .02) { kept = 0; through(far, .4, .7); way = far ? 1 : -1; } });
-posts.addEventListener('focusin', e => { const li = e.target.closest('li'); if (li && atList()) slide(li.offsetTop - off - posts.clientHeight * .3); });
+posts.addEventListener('focusin', e => { const li = e.target.closest('li'); if (!li || !atList() || !e.target.matches(':focus-visible')) return; const a = li.offsetTop - offAim, h = posts.clientHeight; if (a < h * .08 || a + li.offsetHeight > h * .88) slide(a - h * .3); });
 function walk(dt) {
   if (!menu) { aim = clamp(aim, floor, REST); goal = clamp(goal, floor, REST); }      // by walking one comes as far as the title screen
   idle += dt; if (cut) { const a = cut.t; cut.t += dt; if (a <= cut.shut && cut.t > cut.shut) { now = cut.to; aim = goal = now; vel = 0; } if (cut.t >= cut.shut + cut.open) cut = null; else if (cut.t <= cut.shut + cut.open * .55) { vel = 0; return; } }
@@ -544,7 +544,7 @@ const FAR = PLAY.at(-1), REST = FAR.reads[0].rest, ADDRESS = { home: posts.datas
 const note = (r, how) => { try { history[how]({ walk: r }, '', ADDRESS[r]); } catch {} document.title = TITLE[r]; route_ = r; html.dataset.start = r; }, route = r => { if (r !== route_ && (r === 'home' || !floor)) { kept = 0; note(r, 'replaceState'); } };      // walking to the end of the post, one is on the front page
 function visit(r) { dive = 0; menu = r === 'home'; if (r === 'post') { floor = 0; through(0, .5, .9, '#a3a7a6'); calm ? warmRest() : breath(1900).then(warmRest); } else { floor = REST; through(last, .45, .8); } way = 1; if (calm) { now = aim = cut.to; cut = null; requestAnimationFrame(frame); } }
 const here = () => { try { history.replaceState({ walk: 'home' }, '', ADDRESS.home + (menu ? '#posts' : '')); } catch {} };      // the address says whether the list is open, so that one comes back to it
-posts.addEventListener('click', e => { if (e.target.closest('a')) try { sessionStorage.setItem('blog-list', Math.round(offAim)); } catch {} });
+posts.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; a.blur(); try { sessionStorage.setItem('blog-list', Math.round(offAim)); } catch {} });
 addEventListener('popstate', e => { const r = e.state?.walk || (ADDRESS.post && location.pathname.endsWith(ADDRESS.post) ? 'post' : 'home'); if (!ADDRESS[r]) { location.reload(); return; } document.title = TITLE[r]; route_ = r; visit(r); });
 function frame(ms) {
   const real = clamp((ms - was) / 1000, 0, .5), dt = Math.min(.2, real); was = ms; clock += calm ? 0 : dt; if (calm) now = aim; else walk(dt);
