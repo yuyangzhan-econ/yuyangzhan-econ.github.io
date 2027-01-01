@@ -1,8 +1,6 @@
 /* © 2026 Yuyang Zhan */
 /* the Latin letters inside Songti are drawn small: take Georgia's, and figures as tall as the characters */
-@font-face { font-family: "Blog Latin"; src: local("Georgia"); unicode-range: U+21-2F, U+3A-7E, U+A0-FF, U+2019; }
-@font-face { font-family: "Blog Figures"; src: local("Times New Roman"), local("TimesNewRomanPSMT"); size-adjust: 110%; unicode-range: U+30-39; }
-:root { --night: #262b2e; --ink: #e9e6dc; --soft: #aeb2b0; --gold: #edbd62; --song: "Blog Figures", "Blog Latin", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif; --latin: "Blog Figures", Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif; }
+:root { --night: #262b2e; --ink: #e9e6dc; --soft: #aeb2b0; --gold: #edbd62; --song: "Blog Figures", "Blog Latin", "Songti SC", "Blog Song", SimSun, serif; --latin: "Blog Figures", "Blog Latin", Georgia, "Times New Roman", "Songti SC", "Blog Song", SimSun, serif; }
 * { box-sizing: border-box; } html { background: var(--night); -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); font: 400 17px/1.9 var(--song); text-autospace: normal; -webkit-font-smoothing: antialiased; }
 p { margin: 0 0 .95em; text-wrap: pretty; } img { display: block; width: 100%; height: auto; }
