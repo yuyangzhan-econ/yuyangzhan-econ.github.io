@@ -37,7 +37,7 @@
 <p id="mark" lang="en">&#xa9; 2026 &#x59;&#x75;&#x79;&#x61;&#x6e;&#x67; &#x5a;&#x68;&#x61;&#x6e;</p>
 <h1 id="head" class="line pale"><span><b lang="zh">&#x6211;&#x7684;&#x535a;&#x5ba2;&#xff0c;&#x548c;&#x4e00;&#x4e9b;&#x4e71;&#x4e03;&#x516b;&#x7cdf;&#x7684;&#x6742;&#x611f;</b><i lang="en">&#x4d;&#x79; &#x62;&#x6c;&#x6f;&#x67;, &#x61;&#x6e;&#x64; &#x73;&#x6f;&#x6d;&#x65; &#x72;&#x61;&#x6d;&#x62;&#x6c;&#x69;&#x6e;&#x67; &#x74;&#x68;&#x6f;&#x75;&#x67;&#x68;&#x74;&#x73;</i></span><span><b lang="zh">&#x6708;&#x4eae;&#x5728;&#x4e0b;&#x96e8;</b><i lang="en">&#x49;&#x74;&#x2019;&#x73; &#x72;&#x61;&#x69;&#x6e;&#x69;&#x6e;&#x67; &#x6f;&#x6e; &#x74;&#x68;&#x65; &#x4d;&#x6f;&#x6f;&#x6e;</i></span></h1>
 <nav id="posts" aria-label="Blog posts" data-home="{{ '/blog/' | relative_url }}"{% if page.walk == 'post' %} data-post="{{ page.url | relative_url }}"{% endif %}><ol>
-{% for post in site.posts %}{% unless post.unlisted %}  <li><a href="{{ post.url | relative_url }}"><b lang="zh"><span>{{ post.series }}{{ post.title }}</span></b><i lang="en"><span>{{ post.title_en }}</span></i></a><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%B %-d, %Y' }}</time></li>
+{% for post in site.posts %}{% unless post.unlisted %}  <li><a href="{{ post.url | relative_url }}" draggable="false"><b lang="zh"><span>{{ post.series }}{{ post.title }}</span></b><i lang="en"><span>{{ post.title_en }}</span></i></a><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%B %-d, %Y' }}</time></li>
 {% endunless %}{% endfor %}</ol></nav>
 {% if page.walk == 'post' %}<section id="list"><dl>
   <dt>&#x5173;&#x4e8e;&#x6211;</dt><dd><em>&#x41;&#x62;&#x6f;&#x75;&#x74; &#x6d;&#x65;</em></dd>
