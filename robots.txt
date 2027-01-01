@@ -1,0 +1,12 @@
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Yandex
+User-agent: DuckDuckBot
+User-agent: Applebot
+Disallow: /assets/walk/
+
+User-agent: *
+Disallow: /blog/
+Disallow: /assets/walk/
+
+Sitemap: https://yuyangzhan-econ.github.io/sitemap.xml

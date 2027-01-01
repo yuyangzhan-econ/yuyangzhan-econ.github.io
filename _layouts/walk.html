@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- © 2026 Yuyang Zhan · https://yuyangzhan-econ.github.io/
+     The names given to SCP-4000 are quoted from “SCP-4000: Taboo”, SCP Wiki, CC BY-SA 3.0. -->
+<html lang="zh" data-start="{{ page.walk }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.title }} · {{ site.name }}</title>
+<meta name="author" content="{{ site.name }}">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="description" content="{{ page.description | escape }}">
+<link rel="canonical" href="{{ page.url | absolute_url }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ page.title }} · {{ site.name }}">
+<meta property="og:description" content="{{ page.description | escape }}">
+<link rel="icon" href="{{ '/images/favicon.svg' | relative_url }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ '/assets/walk/walk.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="{{ '/assets/walk/walk.js' | relative_url }}?v={{ site.time | date: '%s' }}">
+</head>
+<body>
+<canvas id="sea" aria-hidden="true"></canvas>
+<div id="page"><div id="strips"></div></div>
+<div id="wait"></div>
+<div id="roll"></div><div id="where" aria-hidden="true"></div>
+<a id="home" href="{{ '/' | relative_url }}" lang="en"><span>&#x62;&#x61;&#x63;&#x6b; &#x74;&#x6f; &#x6d;&#x79; &#x68;&#x6f;&#x6d;&#x65;&#x70;&#x61;&#x67;&#x65;</span></a>
+<button id="enter" type="button"><span><b lang="zh">&#x6309;&#x4efb;&#x610f;&#x952e;&#x8fdb;&#x5165;&#x535a;&#x5ba2;</b><i lang="en">&#x50;&#x72;&#x65;&#x73;&#x73; &#x61;&#x6e;&#x79; &#x6b;&#x65;&#x79; &#x74;&#x6f; &#x65;&#x6e;&#x74;&#x65;&#x72; &#x74;&#x68;&#x65; &#x62;&#x6c;&#x6f;&#x67;</i></span></button>
+<button id="esc" type="button"><b lang="zh">&#x6309; &#x45;&#x73;&#x63; &#x9000;&#x51fa;</b><i lang="en">&#x50;&#x72;&#x65;&#x73;&#x73; &#x45;&#x73;&#x63; &#x74;&#x6f; &#x65;&#x78;&#x69;&#x74;</i></button>
+<p id="mark" lang="en">&#xa9; 2026 &#x59;&#x75;&#x79;&#x61;&#x6e;&#x67; &#x5a;&#x68;&#x61;&#x6e;</p>
+<h1 id="head" class="line pale"><span><b lang="zh">&#x6211;&#x7684;&#x535a;&#x5ba2;&#xff0c;&#x548c;&#x4e00;&#x4e9b;&#x4e71;&#x4e03;&#x516b;&#x7cdf;&#x7684;&#x6742;&#x611f;</b><i lang="en">&#x4d;&#x79; &#x62;&#x6c;&#x6f;&#x67;, &#x61;&#x6e;&#x64; &#x73;&#x6f;&#x6d;&#x65; &#x72;&#x61;&#x6d;&#x62;&#x6c;&#x69;&#x6e;&#x67; &#x74;&#x68;&#x6f;&#x75;&#x67;&#x68;&#x74;&#x73;</i></span><span><b lang="zh">&#x6708;&#x4eae;&#x5728;&#x4e0b;&#x96e8;</b><i lang="en">&#x49;&#x74;&#x2019;&#x73; &#x72;&#x61;&#x69;&#x6e;&#x69;&#x6e;&#x67; &#x6f;&#x6e; &#x74;&#x68;&#x65; &#x4d;&#x6f;&#x6f;&#x6e;</i></span></h1>
+<nav id="posts" aria-label="Blog posts" data-home="{{ '/blog/' | relative_url }}"><ol>
+{% for post in site.posts %}  <li><a href="{{ post.url | relative_url }}"{% if post.walk %} data-walk{% endif %}><b lang="zh"><span>{{ post.title }}</span></b><i lang="en"><span>{{ post.title_en }}</span></i></a><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%B %-d, %Y' }}</time></li>
+{% endfor %}</ol></nav>
+<section id="list"><dl>
+  <dt>&#x5173;&#x4e8e;&#x6211;</dt><dd><em>&#x41;&#x62;&#x6f;&#x75;&#x74; &#x6d;&#x65;</em></dd>
+  <dt>&#x559c;&#x6b22;&#x6d6a;&#x6f2b;&#x4e3b;&#x4e49;&#x65f6;&#x671f;&#x7684;&#x94a2;&#x7434;&#x66f2;&#x3002;</dt><dd><em>&#x49; &#x6c;&#x69;&#x6b;&#x65; &#x70;&#x69;&#x61;&#x6e;&#x6f; &#x6d;&#x75;&#x73;&#x69;&#x63; &#x66;&#x72;&#x6f;&#x6d; &#x74;&#x68;&#x65; &#x52;&#x6f;&#x6d;&#x61;&#x6e;&#x74;&#x69;&#x63; &#x65;&#x72;&#x61;.</em></dd>
+  <dt>&#x8096;&#x90a6;&#x5199;&#x4e86;&#x7b2c;&#x4e8c;&#x94a2;&#x7434;&#x534f;&#x594f;&#x66f2;&#x6765;&#x8868;&#x767d;&#xff0c;&#x4f46;&#x597d;&#x50cf;&#x592a;&#x542b;&#x84c4;&#x4e86;&#x3002;</dt><dd><em>&#x43;&#x68;&#x6f;&#x70;&#x69;&#x6e; &#x77;&#x72;&#x6f;&#x74;&#x65; &#x68;&#x69;&#x73; &#x53;&#x65;&#x63;&#x6f;&#x6e;&#x64; &#x50;&#x69;&#x61;&#x6e;&#x6f; &#x43;&#x6f;&#x6e;&#x63;&#x65;&#x72;&#x74;&#x6f; &#x74;&#x6f; &#x63;&#x6f;&#x6e;&#x66;&#x65;&#x73;&#x73; &#x68;&#x69;&#x73; &#x6c;&#x6f;&#x76;&#x65;, &#x62;&#x75;&#x74; &#x69;&#x74; &#x73;&#x65;&#x65;&#x6d;&#x73; &#x68;&#x65; &#x77;&#x61;&#x73; &#x74;&#x6f;&#x6f; &#x73;&#x75;&#x62;&#x74;&#x6c;&#x65;.</em></dd>
+  <dt>&#x674e;&#x65af;&#x7279;&#x7b2c;&#x4e8c;&#x94a2;&#x7434;&#x53d9;&#x4e8b;&#x66f2;&#x8bb2;&#x7684;&#x5374;&#x662f;&#x4e00;&#x4e2a;&#x60b2;&#x5267;&#x3002;&#x516c;&#x65e0;&#x6e21;&#x6cb3;&#x3002;&#x516c;&#x7adf;&#x6e21;&#x6cb3;&#x3002;</dt><dd><em>&#x4c;&#x69;&#x73;&#x7a;&#x74;&#x2019;&#x73; &#x53;&#x65;&#x63;&#x6f;&#x6e;&#x64; &#x42;&#x61;&#x6c;&#x6c;&#x61;&#x64;&#x65;, &#x74;&#x68;&#x6f;&#x75;&#x67;&#x68;, &#x74;&#x65;&#x6c;&#x6c;&#x73; &#x61; &#x74;&#x72;&#x61;&#x67;&#x65;&#x64;&#x79;. &#x44;&#x6f; &#x6e;&#x6f;&#x74; &#x63;&#x72;&#x6f;&#x73;&#x73; &#x74;&#x68;&#x65; &#x72;&#x69;&#x76;&#x65;&#x72;. &#x48;&#x65; &#x63;&#x72;&#x6f;&#x73;&#x73;&#x65;&#x64; &#x74;&#x68;&#x65; &#x72;&#x69;&#x76;&#x65;&#x72;.</em></dd>
+  <dt>&#x4e5f;&#x770b;&#x6f2b;&#x753b;&#x3002;&#x559c;&#x6b22;&#x85e4;&#x672c;&#x6811;&#x3002;</dt><dd><em>&#x49; &#x72;&#x65;&#x61;&#x64; &#x6d;&#x61;&#x6e;&#x67;&#x61;. &#x49; &#x6c;&#x69;&#x6b;&#x65; &#x54;&#x61;&#x74;&#x73;&#x75;&#x6b;&#x69; &#x46;&#x75;&#x6a;&#x69;&#x6d;&#x6f;&#x74;&#x6f;.</em></dd>
+  <dt>&#x8fd8;&#x770b;&#x300a;&#x704c;&#x7bee;&#x9ad8;&#x624b;&#x300b;&#xff0c;&#x4e5f;&#x770b; &#x4e;&#x42;&#x41;&#x3002;&#x6709;&#x65f6;&#x5019;&#x4f1a;&#x6253;&#x7fbd;&#x6bdb;&#x7403;&#xff0c;&#x4e5f;&#x4f1a;&#x770b; &#x55;&#x46;&#x43;&#x3002;</dt><dd><em>&#x49; &#x72;&#x65;&#x61;&#x64; &#x53;&#x6c;&#x61;&#x6d; &#x44;&#x75;&#x6e;&#x6b; &#x61;&#x6e;&#x64; &#x77;&#x61;&#x74;&#x63;&#x68; &#x74;&#x68;&#x65; &#x4e;&#x42;&#x41;. &#x53;&#x6f;&#x6d;&#x65;&#x74;&#x69;&#x6d;&#x65;&#x73; &#x49; &#x70;&#x6c;&#x61;&#x79; &#x62;&#x61;&#x64;&#x6d;&#x69;&#x6e;&#x74;&#x6f;&#x6e;, &#x6f;&#x72; &#x77;&#x61;&#x74;&#x63;&#x68; &#x74;&#x68;&#x65; &#x55;&#x46;&#x43;.</em></dd>
+  <dt>&#x8fd8;&#x770b; &#x53;&#x43;&#x50; &#x57fa;&#x91d1;&#x4f1a;&#x3002;&#x5f88;&#x559c;&#x6b22; &#x53;&#x43;&#x50;-3125 &#x7684;&#x6545;&#x4e8b;&#x3002;<ruby class="wood">&#x90a3;&#x7247;&#x6811;&#x6797;<rp>&#xff08;</rp><rt>&#x53;&#x43;&#x50;-4000</rt><rp>&#xff09;</rp></ruby>&#x4e5f;&#x4e0d;&#x9519;&#x3002;&#x8bf7;&#x6ce8;&#x610f;&#xff0c;&#x8fd9;&#x91cc;&#x6ca1;&#x6709;&#x9006;&#x6a21;&#x56e0;&#x90e8;&#x3002;</dt><dd><em>&#x49; &#x72;&#x65;&#x61;&#x64; &#x74;&#x68;&#x65; &#x53;&#x43;&#x50; &#x46;&#x6f;&#x75;&#x6e;&#x64;&#x61;&#x74;&#x69;&#x6f;&#x6e; &#x74;&#x6f;&#x6f;. &#x49; &#x6c;&#x6f;&#x76;&#x65; &#x74;&#x68;&#x65; &#x73;&#x74;&#x6f;&#x72;&#x79; &#x6f;&#x66; &#x53;&#x43;&#x50;-3125. <span class="wood">&#x54;&#x68;&#x65; &#x6f;&#x6e;&#x65; &#x61;&#x62;&#x6f;&#x75;&#x74; &#x74;&#x68;&#x65; &#x77;&#x6f;&#x6f;&#x64;</span> &#x69;&#x73; &#x67;&#x6f;&#x6f;&#x64; &#x74;&#x6f;&#x6f;. &#x50;&#x6c;&#x65;&#x61;&#x73;&#x65; &#x6e;&#x6f;&#x74;&#x65;: &#x74;&#x68;&#x65;&#x72;&#x65; &#x69;&#x73; &#x6e;&#x6f; &#x41;&#x6e;&#x74;&#x69;&#x6d;&#x65;&#x6d;&#x65;&#x74;&#x69;&#x63;&#x73; &#x44;&#x69;&#x76;&#x69;&#x73;&#x69;&#x6f;&#x6e; &#x68;&#x65;&#x72;&#x65;.</em></dd>
+  <dt>&#x5fb7;&#x5f6a;&#x897f;&#x300a;&#x6708;&#x5149;&#x300b;&#x3002;&#x6216;&#x8bb8;&#x5230;&#x6708;&#x4eae;&#x4e0a;&#x770b;&#x770b;&#x4e5f;&#x5f88;&#x6709;&#x610f;&#x601d;&#x3002;</dt><dd><em>&#x44;&#x65;&#x62;&#x75;&#x73;&#x73;&#x79;, &#x43;&#x6c;&#x61;&#x69;&#x72; &#x64;&#x65; &#x6c;&#x75;&#x6e;&#x65;. &#x49;&#x74; &#x6d;&#x69;&#x67;&#x68;&#x74; &#x62;&#x65; &#x66;&#x75;&#x6e; &#x74;&#x6f; &#x67;&#x6f; &#x75;&#x70; &#x61;&#x6e;&#x64; &#x73;&#x65;&#x65; &#x74;&#x68;&#x65; &#x4d;&#x6f;&#x6f;&#x6e;.</em></dd>
+  <dt>&#x6708;&#x4eae;&#x5728;&#x4e0b;&#x96e8;&#x3002;</dt><dd><em>&#x41;&#x75;&#x72;&#x65;&#x6c;&#x69;&#x61;&#x6e;&#x6f;, &#x69;&#x74;&#x2019;&#x73; &#x72;&#x61;&#x69;&#x6e;&#x69;&#x6e;&#x67; &#x6f;&#x6e; &#x74;&#x68;&#x65; &#x4d;&#x6f;&#x6f;&#x6e;.</em></dd>
+</dl><p><a href="{{ '/' | relative_url }}" lang="en">&#x62;&#x61;&#x63;&#x6b; &#x74;&#x6f; &#x6d;&#x79; &#x68;&#x6f;&#x6d;&#x65;&#x70;&#x61;&#x67;&#x65;</a></p><p class="mark_" lang="en">&#xa9; 2026 &#x59;&#x75;&#x79;&#x61;&#x6e;&#x67; &#x5a;&#x68;&#x61;&#x6e;</p></section>
+<script>for (const n of ["error", "unhandledrejection"]) addEventListener(n, () => { const h = document.documentElement; if (!h.classList.contains("ready")) h.classList.add("no3d"); });</script>
+<script>window.PROPS = "{{ '/assets/walk/props.glb' | relative_url }}?v={{ site.time | date: '%s' }}"; window.MOON = "{{ '/assets/walk/moon.jpg' | relative_url }}?v={{ site.time | date: '%s' }}";</script>
+<script type="module" src="{{ '/assets/walk/walk.js' | relative_url }}?v={{ site.time | date: '%s' }}" onerror="document.documentElement.classList.add('no3d')"></script>
+</body>
+</html>
