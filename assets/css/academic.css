@@ -1,4 +1,11 @@
-/* Academic homepage redesign. Serif section headings are retained; all sans text uses a ZK-like Avenir/Inter stack. */
+/* Academic homepage redesign. Serif section headings are retained; all sans text uses a ZK-like Avenir stack. */
+/* Apple devices have Avenir Next and Georgia. Everything else gets faces from this site, so nothing depends on Google Fonts:
+   "Site Sans" is cut from Nunito Sans with its strokes matched to Avenir Next, "Site Serif" from Gelasio (SIL Open Font License, see ../fonts/OFL.txt). */
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-600.woff2") format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Noto Sans"; src: url("../fonts/noto-sans.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Site Serif"; src: url("../fonts/site-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
 :root {
   color-scheme: light;
   --bg: #fff;
@@ -9,8 +16,8 @@
   --link-hover: #163e7b;
   --header-bg: rgba(255,255,255,.97);
   --nav-height: 66px;
-  --body-font: "Avenir Next", Avenir, Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --heading-font: Georgia, "Times New Roman", serif;
+  --body-font: "Avenir Next", Avenir, "Site Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --heading-font: Georgia, "Site Serif", "Times New Roman", serif;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
