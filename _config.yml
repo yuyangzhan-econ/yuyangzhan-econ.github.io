@@ -69,6 +69,12 @@ collections:
 defaults:
   - scope:
       path: ""
+      type: posts
+    values:
+      noindex: true
+      sitemap: false
+  - scope:
+      path: ""
       type: pages
     values:
       layout: academic
@@ -89,8 +95,8 @@ sass:
   style: compressed
 permalink: /:categories/:title/
 timezone: Etc/UTC
-plugins: [jekyll-feed, jekyll-gist, jekyll-paginate, jekyll-sitemap, jekyll-redirect-from, jemoji]
-whitelist: [jekyll-feed, jekyll-gist, jekyll-paginate, jekyll-sitemap, jekyll-redirect-from, jemoji]
+plugins: [jekyll-gist, jekyll-paginate, jekyll-sitemap, jekyll-redirect-from, jemoji]
+whitelist: [jekyll-gist, jekyll-paginate, jekyll-sitemap, jekyll-redirect-from, jemoji]
 compress_html:
   clippings: all
   blanklines: true
