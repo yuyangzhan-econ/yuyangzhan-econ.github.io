@@ -5,6 +5,7 @@ site-sans-v2-*.woff2: letters from the fonts below, refitted and renamed.
   Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish)
   Copyright 2023 The Wix Madefor Project Authors (https://github.com/wix/wixmadefor)
   Copyright 2021 The Albert Sans Project Authors (https://github.com/usted/Albert-Sans)
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
   Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
   Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
 noto-sans.woff2: cut from Noto Sans. Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
