@@ -1,4 +1,12 @@
-site-sans-*.woff2: cut from Nunito Sans. Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans)
+site-sans-v2-*.woff2: letters from the fonts below, refitted and renamed.
+  Copyright 2022 The Gantari Project Authors (https://github.com/Lafontype/Gantari)
+  Copyright 2020 The KumbhSans Project Authors (https://github.com/xconsau/KumbhSans)
+  Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
+  Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish)
+  Copyright 2023 The Wix Madefor Project Authors (https://github.com/wix/wixmadefor)
+  Copyright 2021 The Albert Sans Project Authors (https://github.com/usted/Albert-Sans)
+  Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+  Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
 noto-sans.woff2: cut from Noto Sans. Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 site-serif.woff2: cut from Gelasio. Copyright 2022 The Gelasio Project Authors (https://github.com/SorkinType/Gelasio)
 name.woff2: cut from Noto Serif SC. (c) 2017-2024 Adobe (http://www.adobe.com/).
