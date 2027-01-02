@@ -13,6 +13,8 @@ a { color: inherit; text-decoration: none; background: linear-gradient(currentCo
 h1 { margin: 8px 0 0; font: 400 24px/1.5 var(--song); } h1 span { display: block; font-size: 17px; margin-left: -.5em; } .en { margin: .15em 0 0; font: 400 15px/1.5 var(--latin); color: var(--soft); } .en + .text { margin-top: 1.9em; }
 /* one restaurant: name, rabbits, words, photographs */
 .place { margin-top: 78px; } h2 { margin: 0; font: 400 21px/1.45 var(--latin); } .rate { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .7em; margin: .3em 0 .85em; line-height: 1.6; color: var(--gold); } .rabbits { display: inline-flex; gap: 3px; } .rabbits svg { width: 1em; height: 1em; } .aside { font-size: 15px; margin-left: -1.1em; color: var(--soft); } .rabbits .half { opacity: .36; }
+/* a word of warning before an article; the series in the index */
+.notice { margin-bottom: 1.9em; font-size: 15px; color: var(--soft); } .links .kind { margin: 1.5em 0 .5em; color: var(--gold); } .links p + .kind { margin-top: 0; }
 /* an article in parts */
 .part { margin-top: 54px; } .part h2 { margin-bottom: .6em; }
 .row { display: flex; gap: 8px; margin: 0 auto; } .pics { margin: 1.35em 0 0; } .row + .row { margin-top: 8px; } figure { margin: 0; min-width: 0; flex: calc(var(--r) * 10) 1 0; } .shot { display: block; width: 100%; padding: 0; border: 0; background: #1f2427; cursor: zoom-in; } .shot img { aspect-ratio: var(--r); object-fit: cover; } .pics + p { margin-top: 1.5em; }
