@@ -1,9 +1,10 @@
 /* Academic homepage redesign. Serif section headings are retained; all sans text uses a ZK-like Avenir stack. */
 /* Apple devices have Avenir Next and Georgia. Everything else gets faces from this site, so nothing depends on Google Fonts:
-   "Site Sans" is cut from Nunito Sans with its strokes matched to Avenir Next, "Site Serif" from Gelasio (SIL Open Font License, see ../fonts/OFL.txt). */
-@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
-@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
-@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-600.woff2") format("woff2"); font-weight: 600; font-display: block; }
+   "Site Sans" is drawn from Gantari and a few other open fonts, fitted to the widths, heights, stroke weight and kerning of Avenir Next,
+   so lines break in the same places as on a Mac. "Site Serif" is cut from Gelasio (SIL Open Font License, see ../fonts/OFL.txt). */
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-v2-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-v2-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Site Sans"; src: url("../fonts/site-sans-v2-600.woff2") format("woff2"); font-weight: 600; font-display: block; }
 @font-face { font-family: "Noto Sans"; src: url("../fonts/noto-sans.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Site Serif"; src: url("../fonts/site-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
 :root {
